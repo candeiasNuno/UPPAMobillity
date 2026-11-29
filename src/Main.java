@@ -25,6 +25,7 @@ public class Main {
 
         boolean estDans2 = bibliotheque.containsBike(b104);
          System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
+         /*salut */
 
     }
 }
