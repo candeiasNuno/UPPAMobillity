@@ -1,12 +1,17 @@
 import java.time.LocalDateTime;
+
 import mobility.*;
 //Salut les amies
 public class Main {
     public static void main(String[] args){
+
+//Scénario de validation--------------------------------------------------------------
+
         Station campusNord = new Station("Campus Nord", 10);
         Station bibliotheque = new Station("Bibliotheque", 10);
-
+        //creation de user
         User alice = new User("000", "Alice");
+        //creation de vélo
         Bike b104 = new Bike("B-104");
 
         campusNord.addBike(b104);
@@ -18,14 +23,104 @@ public class Main {
         System.out.println(b104.getId() + " avaible : " + estDans);
 
         LocalDateTime end = LocalDateTime.of(2026, 10, 12, 11, 30);
-        emprunt.returnBike(alice, b104, bibliotheque, rent, end);
+        emprunt.returnBike(bibliotheque, rent, end);
 
         boolean actifRent = rent.isActive();
         System.out.println("Rental active : " + actifRent);
 
         boolean estDans2 = bibliotheque.containsBike(b104);
-         System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
-         /*salut */
+        System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
+
+
+    
+
+//TEST-------------------------------------------------------------------------------------
+
+        Station campusSud = new Station("Campus Sud", 1);
+        User jean = new User("001", "Jean");
+        Bike b105 = new Bike("B-105");
+        Bike b106 = new Bike("B-106");
+        campusSud.addBike(b105);
+
+        //test station pleinne 7.1
+        try {
+            campusSud.addBike(b106);
+
+        } catch (IllegalStateException e) {
+            System.out.println("Station pleinne : " + e.getMessage());
+}
+
+//-------------------------------------------------------------------------------------
+
+        //test velo plus dispo 7.2
+        Rental rent2 = emprunt.rentBike(alice, b105 , campusSud, start);
+        try{   
+            emprunt.rentBike(jean, b105 , campusSud, start);
+            System.out.println("Erreur la location ne devrai pas etre accepter");
+
+        }catch(Exception e){
+            System.out.println("location refuser" + e.getMessage());
+        }
+             
+
+//-------------------------------------------------------------------------------------
+
+        //Heure de retour invalide 7.3
+    
+        try{
+            LocalDateTime end2 = LocalDateTime.of(2026, 10, 12, 8, 30);
+            emprunt.returnBike(bibliotheque, rent2, end2);
+            System.out.println("Erreur la location n'aurai pas du ce terminer");
+
+        }catch(Exception e){
+            System.out.println("L'heure de retour n'est pas valide" + e.getMessage());
+            System.out.println("Rental active : " + rent2.isActive());
+            
+        }
+
+
+//-------------------------------------------------------------------------------------
+
+        //retour dans une sation pleine 7.4
+         
+        try {
+            emprunt.returnBike(campusSud, rent2, end);
+            System.out.println("Erreur le velo ne devrait pas etre ajouter");
+            
+        } catch (Exception e) {
+            System.out.println("La station ne peut contenir plus de vélo" + e.getMessage());
+            boolean actifRent2 = rent2.isActive();
+            System.out.println("Rental active : " + actifRent2);  
+        } 
+
+
+        
+
+
+
+
+
+
+        
+
+
+
+
+
+        
+
+
+
+
+
+        
+
+
+        
+        
+
+
+         
 
     }
 }

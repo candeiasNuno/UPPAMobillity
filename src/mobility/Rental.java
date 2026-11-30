@@ -17,11 +17,13 @@ public class Rental {
 	}
 	
 /* METHODES */	
-	public void finish() {
-		if(this.returnTime.isAfter(this.startTime)) {
-			System.out.println("Location finish !");
-		} else {
+	public void finish(LocalDateTime returnTime) {
+		if(returnTime == null ||returnTime.isBefore(this.startTime)) {
 			throw new IllegalStateException("Return Time < Start Time !");
+		} else {
+			this.returnTime = returnTime;
+			System.out.println("Location finish !");
+			
 		}
 		
 	}
@@ -35,9 +37,6 @@ public class Rental {
 	public Bike getBike() { return this.bike; }
 	public LocalDateTime getStartTime() { return this.startTime ; }
 	public LocalDateTime getReturnTime() { return this.returnTime ; }
-/* SETTERS */
-	public void setReturnTime(LocalDateTime returnTime){
-		this.returnTime = returnTime;
-	}
+
 	
 }

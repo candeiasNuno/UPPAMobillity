@@ -3,9 +3,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Station {
-/* VARIABLES */    
-    protected String nom;
-    protected int capaciteMax;
+/* VARIABLES */     
+    private String nom;
+    private int capaciteMax;
     private List<Bike> bikes;
 
 /* CONSTRUCTEUR */

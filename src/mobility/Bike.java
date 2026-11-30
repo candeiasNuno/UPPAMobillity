@@ -2,8 +2,8 @@ package mobility;
 
 public class Bike {
 /* VARIABLE */
-    protected String id;
-    protected boolean available;
+    private String id;
+    private boolean available;
 
 /* COSNTRUCTEUR */
     public Bike (String id){

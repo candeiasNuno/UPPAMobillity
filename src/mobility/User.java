@@ -2,8 +2,8 @@ package mobility;
 
 public class User {
 /* VARIABLES */    
-    protected String id;
-    protected String name;
+    private String id;
+    private String name;
 
 /* CONSTRUCTEUR */
     public User(String id, String name){
