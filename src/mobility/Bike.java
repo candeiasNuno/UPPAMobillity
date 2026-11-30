@@ -16,5 +16,8 @@ public class Bike {
     public void setAvailable(boolean val){
         this.available = val;
     }
+    public boolean canBeRented(){
+        return this.isAvailable();
+    }
 
 }

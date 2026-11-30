@@ -1,4 +1,7 @@
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import mobility.*;
 //Salut les amies
@@ -32,8 +35,11 @@ public class Main {
         System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
 
 
-    
+ 
 
+
+//test
+/* 
 //TEST-------------------------------------------------------------------------------------
 
         Station campusSud = new Station("Campus Sud", 1);
@@ -93,34 +99,32 @@ public class Main {
             System.out.println("Rental active : " + actifRent2);  
         } 
 
-
+*/
         
 
 
+//TP2--------------------------------------------------------------
+        Bike b1 = new Bike("B-104");
+        Bike b2 = new ElectricBike("EB-201", 50);
+        Bike b3 = new ElectricBike("EB-202", 5);
+
+        ArrayList<Bike> listeVelo = new ArrayList<Bike>();
+        listeVelo.add(b1);
+        listeVelo.add(b2);
+        listeVelo.add(b3);
 
 
+        for(Bike b : listeVelo ){
+            
+            if(b.canBeRented()){
+                System.out.println("Le vélo : " + b.getId() + "le vélo est disponible");
+            }
+            else{
+                System.out.println("Le vélo : " + b.getId() +  " est indisponible");
+            }
 
-
-        
-
-
-
-
-
-        
-
-
-
-
-
-        
-
-
-        
-        
-
-
-         
-
+        }
     }
+
+
 }
