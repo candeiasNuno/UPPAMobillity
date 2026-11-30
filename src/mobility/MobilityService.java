@@ -5,7 +5,7 @@ public class MobilityService{
 /* METHODES */
     public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
         Rental rent = null;
-        if(bike.isAvailable()){
+        if(bike.canBeRented()){
             if(station.containsBike(bike)){
                 station.removeBike(bike);
                 bike.setAvailable(false);
@@ -15,7 +15,7 @@ public class MobilityService{
                 throw new IllegalStateException(" Bike does not belong to this station !");
             }
         } else{
-            throw new IllegalStateException(" Bike not available !");
+            throw new IllegalStateException(" Bike cannot be rented!");
         }
         return rent;
     }    
@@ -25,7 +25,7 @@ public class MobilityService{
 
                 Bike bike = rent.getBike();
                 User user = rent.getUser();
-                
+
                 rent.finish(returnTime);
                 station.addBike(bike);
                 bike.setAvailable(true);

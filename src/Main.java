@@ -38,7 +38,7 @@ public class Main {
  
 
 
-//test
+//TEST TP1
 /* 
 //TEST-------------------------------------------------------------------------------------
 
@@ -124,7 +124,73 @@ public class Main {
             }
 
         }
-    }
 
+
+//TEST TP2
+        Station stationTest = new Station("stationTest", 10);
+        Bike b107 = new Bike("B-107");
+        stationTest.addBike(b107);
+        User julien = new User("003", "Julien");
+        User jason = new User("004", "Jason");
+
+        
+        
+        Rental rent2 = emprunt.rentBike(julien, b107, stationTest, start);
+
+        emprunt.returnBike(stationTest, rent2, end);
+
+//-------------------------------------------------------------------------------------
+        //Vélo électrique suffisamment chargé 7.2
+
+        Bike eb200 = new ElectricBike("EB-200", 50);
+        Bike eb201 = new ElectricBike("EB-201", 10);
+        stationTest.addBike(eb200);
+        stationTest.addBike(eb201);
+        Rental rent3 = emprunt.rentBike(julien, eb200, stationTest, start);
+        emprunt.returnBike(stationTest, rent3, end);
+        Rental rent4 = emprunt.rentBike(julien, eb201, stationTest, start);
+        emprunt.returnBike(stationTest, rent4, end);
+
+//-------------------------------------------------------------------------------------
+        //Batterie insuffisante 7.3
+        Bike eb202 = new ElectricBike("EB-202", 5);
+        stationTest.addBike(eb202);
+
+        try {
+            emprunt.rentBike(julien, eb202, stationTest, start);
+            
+        } catch (Exception e) {
+            System.out.println("bike can be rented" + e.getMessage());
+            Boolean estDans3 = stationTest.containsBike(eb202);
+            Boolean valide = eb202.isAvailable();
+            System.out.println(eb202.getId() + " avaible " + valide + " in station :" + estDans3);
+
+        }
+
+//-------------------------------------------------------------------------------------
+        //Vélo déjà emprunté 7.4
+        Bike eb203 = new ElectricBike("EB-203", 50);
+        stationTest.addBike(eb203);
+        emprunt.rentBike(julien, eb203, stationTest, start);
+
+        try {
+            emprunt.rentBike(jason, eb203, stationTest, start);
+        } catch (Exception e) {
+            System.out.println("le velo deja emprunter" + e.getMessage());
+        }
+
+
+
+
+
+
+        
+        
+
+
+
+            
+
+    }
 
 }
