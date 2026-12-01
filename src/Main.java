@@ -1,7 +1,6 @@
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+
 
 import mobility.*;
 //Salut les amies
@@ -178,18 +177,7 @@ public class Main {
         } catch (Exception e) {
             System.out.println("le velo deja emprunter" + e.getMessage());
         }
-
-
-
-
-
-
-        
-        
-
-
-
-            
+   
 
     }
 
