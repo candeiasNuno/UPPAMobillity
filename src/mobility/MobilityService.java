@@ -19,7 +19,7 @@ public class MobilityService{
         }
         return rent;
     }    
-    public void returnBike(Station station, Rental rent, LocalDateTime returnTime){
+    public void returnBike(Rental rent,Station station,  LocalDateTime returnTime){
         if(rent.isActive()){
             if(!station.isFull()){
 

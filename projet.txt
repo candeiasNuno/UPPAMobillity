@@ -1,0 +1,485 @@
+.
+./README.md
+./bin
+./bin/mobility
+./bin/mobility/User.class
+./bin/mobility/test
+./bin/mobility/test/BikeTest.class
+./bin/mobility/test/ElectricBikeTest.class
+./bin/mobility/Rental.class
+./bin/mobility/MobilityService.class
+./bin/mobility/Bike.class
+./bin/mobility/Station.class
+./bin/mobility/ElectricBike.class
+./bin/Main.class
+./lib
+./lib/junit-platform-console-standalone-1.14.5.jar
+./src
+./src/mobility
+./src/mobility/ElectricBike.java
+./src/mobility/Bike.java
+./src/mobility/MobilityService.java
+./src/mobility/test
+./src/mobility/test/BikeTest.java
+./src/mobility/test/ElectricBikeTest.java
+./src/mobility/Station.java
+./src/mobility/Rental.java
+./src/mobility/User.java
+./src/Main.java
+./projet.txt
+====================
+==> ./src/mobility/ElectricBike.java <==
+package mobility;
+
+public class ElectricBike extends Bike {
+    private int batteryLevel;
+
+    public ElectricBike(String id, int batteryLevel){
+        super(id);
+        if(batteryLevel < 0 || batteryLevel > 100){
+            throw new IllegalArgumentException();
+        }
+        else{
+            this.batteryLevel = batteryLevel;
+        }
+    }
+
+    public int getBatteryLevel(){return this.batteryLevel;}
+
+    @Override public boolean canBeRented(){
+        return super.canBeRented() && this.batteryLevel >= 10;
+    }
+
+
+}
+
+==> ./src/mobility/Bike.java <==
+package mobility;
+
+public class Bike {
+/* VARIABLE */
+    private String id;
+    private boolean available;
+
+/* COSNTRUCTEUR */
+    public Bike (String id){
+        this.id = id;
+        this.available = true;
+    }
+/* METHODES */
+    public String getId(){return this.id;}
+    public boolean isAvailable(){return this.available;}
+    public void setAvailable(boolean val){
+        this.available = val;
+    }
+    public boolean canBeRented(){
+        return this.isAvailable();
+    }
+
+}
+
+==> ./src/mobility/MobilityService.java <==
+package mobility;
+import java.time.LocalDateTime;
+
+public class MobilityService{
+/* METHODES */
+    public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
+        Rental rent = null;
+        if(bike.canBeRented()){
+            if(station.containsBike(bike)){
+                station.removeBike(bike);
+                bike.setAvailable(false);
+                rent = new Rental(user, bike, startTime);
+                System.out.println(user.getName() + " rents " + bike.getId() + "at " + startTime);
+            } else{
+                throw new IllegalStateException(" Bike does not belong to this station !");
+            }
+        } else{
+            throw new IllegalStateException(" Bike cannot be rented!");
+        }
+        return rent;
+    }    
+    public void returnBike(Station station, Rental rent, LocalDateTime returnTime){
+        if(rent.isActive()){
+            if(!station.isFull()){
+
+                Bike bike = rent.getBike();
+                User user = rent.getUser();
+
+                rent.finish(returnTime);
+                station.addBike(bike);
+                bike.setAvailable(true);
+
+                System.out.println(user.getName() + " returns " + bike.getId() + " at " + station.getName() + " at " + returnTime);
+            } else{
+                throw new IllegalStateException(" Station Full !");
+            }
+        } else{
+            throw new IllegalStateException(" Location not actif !");
+        }
+    }
+}
+==> ./src/mobility/test/BikeTest.java <==
+package mobility.test;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import mobility.Bike;
+
+
+public class BikeTest {
+
+    @Test 
+    void bikeCanBeRented(){
+        Bike bike1 = new Bike("B-201");
+        assertTrue(bike1.canBeRented());
+
+    }
+
+}
+
+==> ./src/mobility/test/ElectricBikeTest.java <==
+package mobility.test;
+
+import org.junit.jupiter.api.Test;
+
+import mobility.Bike;
+import mobility.ElectricBike;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ElectricBikeTest {
+    @Test
+    void batteryAtThresholdAllowsRental() {
+        Bike bike1 = new ElectricBike("EB-201", 10);
+        assertTrue(bike1.canBeRented());
+    }
+    @Test
+    void batteryBelowThresholdAllowsRental() {
+        Bike bike2 = new ElectricBike("EB-202", 5);
+        assertFalse(bike2.canBeRented());
+    }
+    @Test
+    void batteryAboveThresholdAllowsRental() {
+        Bike bike3 = new ElectricBike("EB-203", 50);
+        assertTrue(bike3.canBeRented());
+    }
+    @Test
+    void batteryPositive(){
+        assertThrows(IllegalArgumentException.class,
+        () -> new ElectricBike("EB-NEG", -1));
+    }
+    @Test 
+    void batteryIsAvaible(){
+        assertThrows(IllegalArgumentException.class,
+        () -> new ElectricBike("EB-NEG",101));
+    }
+
+}
+==> ./src/mobility/Station.java <==
+package mobility;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Station {
+/* VARIABLES */     
+    private String nom;
+    private int capaciteMax;
+    private List<Bike> bikes;
+
+/* CONSTRUCTEUR */
+    public Station(String nom, int capaciteMax){
+        this.nom = nom;
+        this.capaciteMax = capaciteMax;
+        this.bikes = new ArrayList<>();
+    }
+
+/* METHODES */
+    public boolean isFull() {
+    	if(this.bikes.size() == this.capaciteMax) {
+    		return true;
+    	} else {
+    		return false;
+    	}
+    }
+    public void addBike(Bike bike) {
+    	if(this.isFull()) {
+    		throw new IllegalStateException("Station is full");
+    	} else {
+    		this.bikes.add(bike);
+    		System.out.println(bike.getId() + " initially at " + this.nom);
+    	}
+    }
+    public void removeBike(Bike bike) {
+    	if(this.bikes.remove(bike)) {
+    		System.out.println("Bike remove !");
+    	} else {
+    		System.out.println("Bike not found !");
+    	}
+    }
+    public boolean containsBike(Bike bike) {
+    	return this.bikes.contains(bike);
+    }
+/* GETTERS */    
+    public String getName(){ return this.nom;}
+}
+
+==> ./src/mobility/Rental.java <==
+package mobility;
+import java.time.LocalDateTime;
+
+public class Rental {
+/* VARIABLES */	
+	private User user;
+	private Bike bike;
+	private LocalDateTime startTime;
+	private LocalDateTime returnTime;
+	
+/* CONSTRUCTEUR */
+	public Rental(User user, Bike bike, LocalDateTime startTime) {
+		this.user = user;
+		this.bike = bike;
+		this.startTime = startTime;
+		this.returnTime = null;
+	}
+	
+/* METHODES */	
+	public void finish(LocalDateTime returnTime) {
+		if(returnTime == null ||returnTime.isBefore(this.startTime)) {
+			throw new IllegalStateException("Return Time < Start Time !");
+		} else {
+			this.returnTime = returnTime;
+			System.out.println("Location finish !");
+			
+		}
+		
+	}
+ 	public boolean isActive() {
+		return this.returnTime == null;
+	}
+
+	
+/* GETTERS */	
+	public User getUser() { return this.user; }
+	public Bike getBike() { return this.bike; }
+	public LocalDateTime getStartTime() { return this.startTime ; }
+	public LocalDateTime getReturnTime() { return this.returnTime ; }
+
+	
+}
+
+==> ./src/mobility/User.java <==
+package mobility;
+
+public class User {
+/* VARIABLES */    
+    private String id;
+    private String name;
+
+/* CONSTRUCTEUR */
+    public User(String id, String name){
+        this.id = id;
+        this.name = name;
+    }
+
+/* METHODES */
+    public String getId(){ return this.id; }
+    public String getName(){ return this.name; }
+    
+}
+
+==> ./src/Main.java <==
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+
+
+import mobility.*;
+//Salut les amies
+public class Main {
+    public static void main(String[] args){
+
+//Scénario de validation--------------------------------------------------------------
+
+        Station campusNord = new Station("Campus Nord", 10);
+        Station bibliotheque = new Station("Bibliotheque", 10);
+        //creation de user
+        User alice = new User("000", "Alice");
+        //creation de vélo
+        Bike b104 = new Bike("B-104");
+
+        campusNord.addBike(b104);
+        MobilityService emprunt = new MobilityService();
+        LocalDateTime start = LocalDateTime.of(2026, 10, 12, 9, 0);
+        Rental rent = emprunt.rentBike(alice, b104, campusNord, start);
+
+        boolean estDans = campusNord.containsBike(b104);
+        System.out.println(b104.getId() + " avaible : " + estDans);
+
+        LocalDateTime end = LocalDateTime.of(2026, 10, 12, 11, 30);
+        emprunt.returnBike(bibliotheque, rent, end);
+
+        boolean actifRent = rent.isActive();
+        System.out.println("Rental active : " + actifRent);
+
+        boolean estDans2 = bibliotheque.containsBike(b104);
+        System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
+
+
+ 
+
+
+//TEST TP1
+/* 
+//TEST-------------------------------------------------------------------------------------
+
+        Station campusSud = new Station("Campus Sud", 1);
+        User jean = new User("001", "Jean");
+        Bike b105 = new Bike("B-105");
+        Bike b106 = new Bike("B-106");
+        campusSud.addBike(b105);
+
+        //test station pleinne 7.1
+        try {
+            campusSud.addBike(b106);
+
+        } catch (IllegalStateException e) {
+            System.out.println("Station pleinne : " + e.getMessage());
+}
+
+//-------------------------------------------------------------------------------------
+
+        //test velo plus dispo 7.2
+        Rental rent2 = emprunt.rentBike(alice, b105 , campusSud, start);
+        try{   
+            emprunt.rentBike(jean, b105 , campusSud, start);
+            System.out.println("Erreur la location ne devrai pas etre accepter");
+
+        }catch(Exception e){
+            System.out.println("location refuser" + e.getMessage());
+        }
+             
+
+//-------------------------------------------------------------------------------------
+
+        //Heure de retour invalide 7.3
+    
+        try{
+            LocalDateTime end2 = LocalDateTime.of(2026, 10, 12, 8, 30);
+            emprunt.returnBike(bibliotheque, rent2, end2);
+            System.out.println("Erreur la location n'aurai pas du ce terminer");
+
+        }catch(Exception e){
+            System.out.println("L'heure de retour n'est pas valide" + e.getMessage());
+            System.out.println("Rental active : " + rent2.isActive());
+            
+        }
+
+
+//-------------------------------------------------------------------------------------
+
+        //retour dans une sation pleine 7.4
+         
+        try {
+            emprunt.returnBike(campusSud, rent2, end);
+            System.out.println("Erreur le velo ne devrait pas etre ajouter");
+            
+        } catch (Exception e) {
+            System.out.println("La station ne peut contenir plus de vélo" + e.getMessage());
+            boolean actifRent2 = rent2.isActive();
+            System.out.println("Rental active : " + actifRent2);  
+        } 
+
+*/
+        
+
+
+//TP2--------------------------------------------------------------
+        Bike b1 = new Bike("B-104");
+        Bike b2 = new ElectricBike("EB-201", 50);
+        Bike b3 = new ElectricBike("EB-202", 5);
+
+        ArrayList<Bike> listeVelo = new ArrayList<Bike>();
+        listeVelo.add(b1);
+        listeVelo.add(b2);
+        listeVelo.add(b3);
+
+
+        for(Bike b : listeVelo ){
+            
+            if(b.canBeRented()){
+                System.out.println("Le vélo : " + b.getId() + "le vélo est disponible");
+            }
+            else{
+                System.out.println("Le vélo : " + b.getId() +  " est indisponible");
+            }
+
+        }
+
+
+//TEST TP2
+        Station stationTest = new Station("stationTest", 10);
+        Bike b107 = new Bike("B-107");
+        stationTest.addBike(b107);
+        User julien = new User("003", "Julien");
+        User jason = new User("004", "Jason");
+
+        
+        
+        Rental rent2 = emprunt.rentBike(julien, b107, stationTest, start);
+
+        emprunt.returnBike(stationTest, rent2, end);
+
+//-------------------------------------------------------------------------------------
+        //Vélo électrique suffisamment chargé 7.2
+
+        Bike eb200 = new ElectricBike("EB-200", 50);
+        Bike eb201 = new ElectricBike("EB-201", 10);
+        stationTest.addBike(eb200);
+        stationTest.addBike(eb201);
+        Rental rent3 = emprunt.rentBike(julien, eb200, stationTest, start);
+        emprunt.returnBike(stationTest, rent3, end);
+        Rental rent4 = emprunt.rentBike(julien, eb201, stationTest, start);
+        emprunt.returnBike(stationTest, rent4, end);
+
+//-------------------------------------------------------------------------------------
+        //Batterie insuffisante 7.3
+        Bike eb202 = new ElectricBike("EB-202", 5);
+        stationTest.addBike(eb202);
+
+        try {
+            emprunt.rentBike(julien, eb202, stationTest, start);
+            
+        } catch (Exception e) {
+            System.out.println("bike can be rented" + e.getMessage());
+            Boolean estDans3 = stationTest.containsBike(eb202);
+            Boolean valide = eb202.isAvailable();
+            System.out.println(eb202.getId() + " avaible " + valide + " in station :" + estDans3);
+
+        }
+
+//-------------------------------------------------------------------------------------
+        //Vélo déjà emprunté 7.4
+        Bike eb203 = new ElectricBike("EB-203", 50);
+        stationTest.addBike(eb203);
+        emprunt.rentBike(julien, eb203, stationTest, start);
+
+        try {
+            emprunt.rentBike(jason, eb203, stationTest, start);
+        } catch (Exception e) {
+            System.out.println("le velo deja emprunter" + e.getMessage());
+        }
+   
+
+    }
+
+}
+
+==> ./.vscode/settings.json <==
+{
+    "java.project.sourcePaths": ["src"],
+    "java.project.outputPath": "bin",
+    "java.project.referencedLibraries": [
+        "lib/**/*.jar"
+    ]
+}

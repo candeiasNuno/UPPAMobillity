@@ -25,7 +25,7 @@ public class Main {
         System.out.println(b104.getId() + " avaible : " + estDans);
 
         LocalDateTime end = LocalDateTime.of(2026, 10, 12, 11, 30);
-        emprunt.returnBike(bibliotheque, rent, end);
+        emprunt.returnBike(rent, bibliotheque,  end);
 
         boolean actifRent = rent.isActive();
         System.out.println("Rental active : " + actifRent);
@@ -136,7 +136,7 @@ public class Main {
         
         Rental rent2 = emprunt.rentBike(julien, b107, stationTest, start);
 
-        emprunt.returnBike(stationTest, rent2, end);
+        emprunt.returnBike(rent2, stationTest,  end);
 
 //-------------------------------------------------------------------------------------
         //Vélo électrique suffisamment chargé 7.2
@@ -146,9 +146,9 @@ public class Main {
         stationTest.addBike(eb200);
         stationTest.addBike(eb201);
         Rental rent3 = emprunt.rentBike(julien, eb200, stationTest, start);
-        emprunt.returnBike(stationTest, rent3, end);
+        emprunt.returnBike(rent3, stationTest,  end);
         Rental rent4 = emprunt.rentBike(julien, eb201, stationTest, start);
-        emprunt.returnBike(stationTest, rent4, end);
+        emprunt.returnBike(rent4, stationTest,  end);
 
 //-------------------------------------------------------------------------------------
         //Batterie insuffisante 7.3
