@@ -27,7 +27,7 @@ public class MobilityServiceTest {
         b104 = new Bike("B-104");
         b105 = new Bike("B-105");
         campusNord = new Station("Campus Nord", 10);
-        bibliotheque = new Station("Bibliotheque", 10);
+        bibliotheque = new Station("Bibliotheque", 1);
         campusNord.addBike(b104);
         campusNord.addBike(b105);
         alice = new User("000", "Alice");
@@ -41,6 +41,10 @@ public class MobilityServiceTest {
         assertTrue(rent.isActive());
         assertFalse(campusNord.containsBike(b104));
         assertTrue(b105.isAvailable());
+        assertEquals(alice, rent.getUser());
+        assertEquals(b104, rent.getBike());
+        assertFalse(b104.isAvailable());
+        assertTrue(campusNord.containsBike(b105));
     }
 
     @Test 
@@ -49,6 +53,8 @@ public class MobilityServiceTest {
         campusNord.addBike(bike);
         Rental rent = service.rentBike(alice, bike, campusNord, start);
         assertTrue(rent.isActive());
+        
+
     }
 
     @Test 
@@ -61,6 +67,43 @@ public class MobilityServiceTest {
         assertTrue(b104.isAvailable());
         assertFalse(rent.isActive());
     }
+
+    @Test 
+    void batterieInsuffusante(){
+        Bike bike = new ElectricBike("EB-201", 5);
+        campusNord.addBike(bike);
+        assertThrows(IllegalStateException.class,
+        () -> service.rentBike(alice, bike, campusNord, start));
+        assertTrue(campusNord.containsBike(bike));
+        assertTrue(bike.isAvailable());
+        
+    }
+
+    @Test 
+    void empruntMemeVelo(){
+        Bike bike = new ElectricBike("EB-201", 50);
+        User bob = new User("001", "Bob");
+        campusNord.addBike(bike);
+        Rental rent = service.rentBike(alice, bike, campusNord, start);
+        assertThrows(IllegalStateException.class,
+        () -> service.rentBike(bob, bike, campusNord, start));
+
+        assertTrue(rent.isActive());
+    }
+
+    @Test
+    void restitutionStationFull(){
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        bibliotheque.addBike(b105);
+        assertThrows(IllegalStateException.class,
+        () -> service.returnBike(rent, bibliotheque,  end));
+        assertTrue(rent.isActive());
+        assertFalse(b104.isAvailable());
+        assertTrue(bibliotheque.isFull());
+        assertFalse(bibliotheque.containsBike(b104));
+
+    }
+
 
 
 
