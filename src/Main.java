@@ -1,5 +1,5 @@
 import java.time.LocalDateTime;
-import java.util.ArrayList;
+
 
 
 import mobility.*;
@@ -103,7 +103,7 @@ public class Main {
 
 
 //TP2--------------------------------------------------------------
-        Bike b1 = new Bike("B-104");
+  /*     Bike b1 = new Bike("B-104");
         Bike b2 = new ElectricBike("EB-201", 50);
         Bike b3 = new ElectricBike("EB-202", 5);
 
@@ -177,8 +177,8 @@ public class Main {
         } catch (Exception e) {
             System.out.println("le velo deja emprunter" + e.getMessage());
         }
-   
-
+    */
     }
+        
 
 }
