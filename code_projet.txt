@@ -92,6 +92,43 @@ public class ElectricBike extends Bike {
 
 }
 
+==> src/mobility/test/FileEventLoggerTest.java <==
+package mobility.test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+
+import mobility.logging.EventLogger;
+import mobility.logging.FileEventLogger;
+
+public class FileEventLoggerTest{
+    @Test 
+    void writesInfoInfo(@TempDir Path dir) throws IOException{
+        Path file = dir.resolve("test.log");
+        EventLogger logger = new FileEventLogger(file);
+        logger.logInfo("Rental accepted");
+        String content = Files.readString(file);
+        
+        assertTrue(content.contains("INFO"));
+        assertTrue(content.contains("Rental accepted"));
+    }
+
+    @Test 
+    void writesInfoError(@TempDir Path dir) throws IOException{
+        Path file = dir.resolve("test.log");
+        EventLogger logger = new FileEventLogger(file);
+        logger.logError("Rental refused");
+        String content = Files.readString(file);
+        
+        assertTrue(content.contains("ERROR"));
+        assertTrue(content.contains("Rental refused"));
+    }
+}
+
 ==> src/mobility/test/BikeTest.java <==
 package mobility.test;
 import org.junit.jupiter.api.Test;
@@ -121,6 +158,8 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 
 import mobility.*;
+import mobility.errors.RentalRejectedException;
+import mobility.errors.StationFullException;
 
 
 public class MobilityServiceTest {
@@ -207,27 +246,15 @@ public class MobilityServiceTest {
         () -> service.rentBike(bob, bike, campusNord, start));
         assertTrue(rent.isActive());
     }
-
-    @Test
-    void restitutionStationFull(){
-        Rental rent = service.rentBike(alice, b104, campusNord, start);
-        bibliotheque.addBike(b105);
-        assertThrows(IllegalStateException.class,
-        () -> service.returnBike(rent, bibliotheque,  end));
-        assertTrue(rent.isActive());
-        assertFalse(b104.isAvailable());
-        assertTrue(bibliotheque.isFull());
-        assertFalse(bibliotheque.containsBike(b104));
-
-    }
-
     @Test
     void empruntVeloIndisponible(){
         bibliotheque.addBike(b106);
         assertThrows(
-            Throwable.class,
+            RentalRejectedException.class,
             () -> service.rentBike(alice, b106, bibliotheque, start)
-        );  
+        ); 
+        assertTrue(bibliotheque.containsBike(b106)); 
+        assertFalse(b106.isAvailable());
     }
 
     @Test
@@ -235,13 +262,12 @@ public class MobilityServiceTest {
         Rental rent = service.rentBike(alice, b104, campusNord, start);
         bibliotheque.addBike(b106);
         assertThrows(
-            Throwable.class,
+            StationFullException.class,
             () -> service.returnBike(rent, bibliotheque, end)
         );
+        assertTrue(rent.isActive());
+        assertFalse(b104.isAvailable());
     }
-
-
-
 
 }
 
