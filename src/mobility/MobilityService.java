@@ -4,8 +4,23 @@ import java.time.LocalDateTime;
 import mobility.errors.RentalProcessingException;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
+import mobility.logging.*;
 
 public class MobilityService{
+/* VARIABLES */
+    private final EventLogger logger;
+
+/* CONSTRUCTEUR */
+    public MobilityService(EventLogger logger){
+        if(logger == null){
+            this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
+        } else{
+            this.logger = logger;
+        }
+    }
+    public MobilityService(){
+        this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
+    }
 /* METHODES */
     public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
         Rental rent = null;
