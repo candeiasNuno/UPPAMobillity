@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 
 import mobility.*;
+import mobility.errors.RentalRejectedException;
+import mobility.errors.StationFullException;
 
 
 public class MobilityServiceTest {
@@ -93,27 +95,15 @@ public class MobilityServiceTest {
         () -> service.rentBike(bob, bike, campusNord, start));
         assertTrue(rent.isActive());
     }
-
-    @Test
-    void restitutionStationFull(){
-        Rental rent = service.rentBike(alice, b104, campusNord, start);
-        bibliotheque.addBike(b105);
-        assertThrows(IllegalStateException.class,
-        () -> service.returnBike(rent, bibliotheque,  end));
-        assertTrue(rent.isActive());
-        assertFalse(b104.isAvailable());
-        assertTrue(bibliotheque.isFull());
-        assertFalse(bibliotheque.containsBike(b104));
-
-    }
-
     @Test
     void empruntVeloIndisponible(){
         bibliotheque.addBike(b106);
         assertThrows(
-            Throwable.class,
+            RentalRejectedException.class,
             () -> service.rentBike(alice, b106, bibliotheque, start)
-        );  
+        ); 
+        assertTrue(bibliotheque.containsBike(b106)); 
+        assertFalse(b106.isAvailable());
     }
 
     @Test
@@ -121,12 +111,11 @@ public class MobilityServiceTest {
         Rental rent = service.rentBike(alice, b104, campusNord, start);
         bibliotheque.addBike(b106);
         assertThrows(
-            Throwable.class,
+            StationFullException.class,
             () -> service.returnBike(rent, bibliotheque, end)
         );
+        assertTrue(rent.isActive());
+        assertFalse(b104.isAvailable());
     }
-
-
-
 
 }
