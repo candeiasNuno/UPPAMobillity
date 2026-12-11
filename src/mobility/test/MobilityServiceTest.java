@@ -16,6 +16,7 @@ public class MobilityServiceTest {
     private Station bibliotheque;
     private Bike b104;
     private Bike b105;
+    private Bike b106;
     private MobilityService service;
     private LocalDateTime start;
     private LocalDateTime end;
@@ -26,6 +27,8 @@ public class MobilityServiceTest {
         start = LocalDateTime.of(2026, 10, 12, 9, 0);
         b104 = new Bike("B-104");
         b105 = new Bike("B-105");
+        b106 = new Bike("B-106");
+        b106.setAvailable(false);
         campusNord = new Station("Campus Nord", 10);
         bibliotheque = new Station("Bibliotheque", 1);
         campusNord.addBike(b104);
@@ -76,6 +79,7 @@ public class MobilityServiceTest {
         () -> service.rentBike(alice, bike, campusNord, start));
         assertTrue(campusNord.containsBike(bike));
         assertTrue(bike.isAvailable());
+
         
     }
 
@@ -87,7 +91,6 @@ public class MobilityServiceTest {
         Rental rent = service.rentBike(alice, bike, campusNord, start);
         assertThrows(IllegalStateException.class,
         () -> service.rentBike(bob, bike, campusNord, start));
-
         assertTrue(rent.isActive());
     }
 
@@ -102,6 +105,25 @@ public class MobilityServiceTest {
         assertTrue(bibliotheque.isFull());
         assertFalse(bibliotheque.containsBike(b104));
 
+    }
+
+    @Test
+    void empruntVeloIndisponible(){
+        bibliotheque.addBike(b106);
+        assertThrows(
+            Throwable.class,
+            () -> service.rentBike(alice, b106, bibliotheque, start)
+        );  
+    }
+
+    @Test
+    void returnStationFullV2(){
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        bibliotheque.addBike(b106);
+        assertThrows(
+            Throwable.class,
+            () -> service.returnBike(rent, bibliotheque, end)
+        );
     }
 
 
