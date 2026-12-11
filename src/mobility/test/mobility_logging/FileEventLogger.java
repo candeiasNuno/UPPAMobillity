@@ -29,4 +29,15 @@ public class FileEventLogger implements EventLogger{
             StandardOpenOption.APPEND            
             );
     }
+
+    @Override
+    public void logError(String message) throws IOException{
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        String mes =  "[" + time + "] ERROR " + message;
+        Files.writeString(path,
+            mes + System.lineSeparator(),
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND            
+            );
+    }
 }
