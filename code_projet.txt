@@ -306,6 +306,8 @@ public class User {
 ==> src/mobility/MobilityService.java <==
 package mobility;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import mobility.errors.RentalProcessingException;
 import mobility.errors.RentalRejectedException;
@@ -314,6 +316,7 @@ import mobility.logging.*;
 
 public class MobilityService{
 /* VARIABLES */
+    private List<Rental> listRental;
     private final EventLogger logger;
 
 /* CONSTRUCTEUR */
@@ -323,15 +326,35 @@ public class MobilityService{
         } else{
             this.logger = logger;
         }
+        this.listRental = new ArrayList<>();
     }
     public MobilityService(){
         this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
+        this.listRental = new ArrayList<>();
     }
 /* METHODES */
     public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
         Rental rent = null;
+        //Si paramettre = null alors erreur
         if(user == null || bike == null || station == null || startTime == null){
-            throw new RentalRejectedException("1 des paramettres de base est = null", null);
+            try{
+                logger.logError("- Rental refused: Paramettre null");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
+            throw new IllegalArgumentException("1 des paramettres de base est = null");
+        }
+        //Parcours de la liste des locations
+        for (Rental b : listRental) {
+            //Si 1 location actif avec notre Bike existe alors erreur
+            if(b.getBike().getId().equals(bike.getId()) && b.isActive()){
+                try{
+                    logger.logError("- Rental refused: Bike deja en LOcation");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
+                throw new RentalRejectedException("1 location est deja en cours avec se Bike", null);
+            }
         }
         if(bike.canBeRented()){
             if(station.containsBike(bike)){
@@ -345,15 +368,31 @@ public class MobilityService{
                     } catch (java.io.IOException e){
                         System.err.println("Erreur de journalisation : " + e.getMessage());
                     }
+                    listRental.add(rent); //Ajout de la location dans la list
                     System.out.println(user.getName() + " rents " + bike.getId() + "at " + startTime);
                 } else {
+                    try{
+                        logger.logError("- Rental refused: Erreur technique");
+                    } catch(java.io.IOException e){
+                        System.err.println("Erreur de journalisation : " + e.getMessage());
+                    }
                     throw new RentalProcessingException("Erreur technique dans rentBike !", null);
                 }
                 
             } else{
+                try{
+                    logger.logError("- Rental refused: Station ne contient pas bike");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
                 throw new RentalRejectedException(" Bike does not belong to this station !", null);
             }
         } else{
+            try{
+                logger.logError("- Rental refused 5");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
             throw new RentalRejectedException("Bike cannot be rented!", new Throwable("Battery < 10 or avaible = false"));
         }
         return rent;
