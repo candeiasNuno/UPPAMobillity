@@ -1,4 +1,4 @@
-package mobility.test.logging;
+package mobility.logging;
 import java.io.IOException;
 
 public interface EventLogger {

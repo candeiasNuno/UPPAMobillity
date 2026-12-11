@@ -1,4 +1,4 @@
-package mobility.test.logging;
+package mobility.logging;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,7 +11,7 @@ public class FileEventLogger implements EventLogger{
     private final Path path;
 
 /* CONSTRUCTEUR */
-    FileEventLogger(Path path){
+    public FileEventLogger(Path path){
         if(path == null){
             throw new IllegalArgumentException("logFile ne doit pas être null");
         }
