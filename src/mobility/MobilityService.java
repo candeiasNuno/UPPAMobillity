@@ -1,8 +1,9 @@
 package mobility;
 import java.time.LocalDateTime;
-import mobility.mobility_errors.RentalProcessingException; // Des que l on modifie des valeurs faut teste si les modification on birn rtait effectue
-import mobility.mobility_errors.RentalRejectedException;
-import mobility.mobility_errors.StationFullException;
+
+import mobility.errors.RentalProcessingException;
+import mobility.errors.RentalRejectedException;
+import mobility.errors.StationFullException;
 
 public class MobilityService{
 /* METHODES */

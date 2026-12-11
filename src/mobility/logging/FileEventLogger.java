@@ -1,4 +1,4 @@
-package mobility.test.mobility_logging;
+package mobility.test.logging;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
