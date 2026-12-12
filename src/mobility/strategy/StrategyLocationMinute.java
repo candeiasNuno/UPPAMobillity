@@ -10,6 +10,12 @@ public class StrategyLocationMinute implements RentalPricingStrategy{
     public StrategyLocationMinute(){
         this.priceMinute = 0.05;
     }
+    public StrategyLocationMinute(double priceMinute){
+        if(priceMinute < 0){
+            throw new IllegalArgumentException("Price per minutes cannot be negative");
+        }
+        this.priceMinute = priceMinute;
+    }
 
 /* METHODES */    
     @Override
