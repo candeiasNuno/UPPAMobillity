@@ -14,6 +14,9 @@ import mobility.strategy.RentalPricingStrategy;
 import mobility.strategy.StrategyLocationForfait;
 import mobility.strategy.StrategyLocationMinute;
 
+import mobility.observer.RentalObserver;
+import mobility.observer.RentalStatsObserver;
+
 
 public class MobilityServiceTest {
 
@@ -193,6 +196,94 @@ public class MobilityServiceTest {
             IllegalArgumentException.class,
             () -> service.costOfRentalFinish(null, new StrategyLocationForfait())
         );
+    }
+
+    @Test
+    void observerNotifieEnCasDeSuccesAvecPlusieursObservateurs() {
+        RentalStatsObserver stats1 = new RentalStatsObserver();
+        RentalStatsObserver stats2 = new RentalStatsObserver();
+
+        service.addObserver(stats1);
+        service.addObserver(stats2);
+
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        assertEquals(1, stats1.getSuccesRental());
+        assertEquals(0, stats1.getSuccesReturn());
+        assertEquals(1, stats2.getSuccesRental());
+        assertEquals(0, stats2.getSuccesReturn());
+
+        service.returnBike(rent, bibliotheque, end);
+        assertEquals(1, stats1.getSuccesRental());
+        assertEquals(1, stats1.getSuccesReturn());
+        assertEquals(1, stats2.getSuccesRental());
+        assertEquals(1, stats2.getSuccesReturn());
+    }
+
+    @Test
+    void observerRetireNeRecoitPlusLesNotifications() {
+        RentalStatsObserver stats = new RentalStatsObserver();
+        service.addObserver(stats);
+
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        assertEquals(1, stats.getSuccesRental());
+
+        service.removeObserver(stats);
+        service.returnBike(rent, bibliotheque, end);
+        assertEquals(0, stats.getSuccesReturn());
+    }
+
+    @Test
+    void observerNonNotifieEnCasDeRefus() {
+        RentalStatsObserver stats = new RentalStatsObserver();
+        service.addObserver(stats);
+
+        // Refus d emprunt(velo indisponible)
+        bibliotheque.addBike(b106);
+        assertThrows(
+            RentalRejectedException.class,
+            () -> service.rentBike(alice, b106, bibliotheque, start)
+        );
+        assertEquals(0, stats.getSuccesRental());
+        assertEquals(0, stats.getSuccesReturn());
+
+        // Emprunt valide puis refus de restitution(station pleine)
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        assertEquals(1, stats.getSuccesRental());
+
+        assertThrows(
+            StationFullException.class,
+            () -> service.returnBike(rent, bibliotheque, end)
+        );
+        assertEquals(1, stats.getSuccesRental());
+        assertEquals(0, stats.getSuccesReturn());
+    }
+
+    @Test
+    void defaillanceUnObservateurNeBloquePasOperationNiAutresObservateurs() {
+        RentalObserver observateurDefaillant = new RentalObserver() {
+            // On cree des erreurs expres pour le teste
+            @Override
+            public void onRentalValid(Rental rent) {
+                throw new RuntimeException("Panne simule sur emprunt");
+            }
+
+            @Override
+            public void onReturnRentalValid(Rental rent) {
+                throw new RuntimeException("Panne simule sur retour");
+            }
+        };
+        RentalStatsObserver stats = new RentalStatsObserver();
+
+        service.addObserver(observateurDefaillant);
+        service.addObserver(stats);
+
+        Rental rent = assertDoesNotThrow(() -> service.rentBike(alice, b104, campusNord, start));
+        assertTrue(rent.isActive());
+        assertEquals(1, stats.getSuccesRental());
+
+        assertDoesNotThrow(() -> service.returnBike(rent, bibliotheque, end));
+        assertFalse(rent.isActive());
+        assertEquals(1, stats.getSuccesReturn());
     }
 
 }
