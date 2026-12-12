@@ -13,11 +13,15 @@ public class Bike {
 /* METHODES */
     public String getId(){return this.id;}
     public boolean isAvailable(){return this.available;}
+    /* Rajout d'une methode qui servira a implemente les conditions supplementaires */
+    protected  boolean additionalCondition(){
+        return true;
+    }
     public void setAvailable(boolean val){
         this.available = val;
     }
-    public boolean canBeRented(){
-        return this.isAvailable();
+    public final boolean canBeRented(){
+        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET repecte les conditionSuplementaires
     }
 
 }

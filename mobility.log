@@ -21,3 +21,22 @@
 [2026-12-12 15:43:42] INFO - Rental accepted : B-104
 [2026-12-12 15:44:09] INFO - Rental accepted : B-104
 [2026-12-12 15:44:09] INFO Return accepted: B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO Return accepted: B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] ERROR - Return refused: Station Full
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO Return accepted: B-104
+[2026-12-12 16:16:14] ERROR - Rental refused: Bike pas disponible
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO Return accepted: B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : EB-201
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO Return accepted: B-104
+[2026-12-12 16:16:14] ERROR - Rental refused: Bike pas disponible
+[2026-12-12 16:16:14] INFO - Rental accepted : B-104
+[2026-12-12 16:16:14] INFO Return accepted: B-104
+[2026-12-12 16:16:14] INFO - Rental accepted : EB-201
+[2026-12-12 16:16:14] ERROR - Rental refused: Bike deja en LOcation
