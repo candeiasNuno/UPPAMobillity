@@ -7,6 +7,7 @@ import mobility.errors.RentalProcessingException;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
 import mobility.logging.*;
+import mobility.strategy.*;
 
 public class MobilityService{
 /* VARIABLES */
@@ -148,5 +149,12 @@ public class MobilityService{
             }
             throw new IllegalStateException(" Location not actif !");
         }
+    }
+    /* On a decide d'integre le calcul du prix de la location hors de returnBike pour evite de la surcharges */
+    public double costOfRentalFinish(Rental rent, RentalPricingStrategy strategy){
+        if (strategy == null) {
+            throw new IllegalArgumentException("Pricing strategy cannot be null");
+        }
+        return strategy.computePrice(rent);
     }
 }

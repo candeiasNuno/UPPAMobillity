@@ -10,6 +10,10 @@ import mobility.*;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
 
+import mobility.strategy.RentalPricingStrategy;
+import mobility.strategy.StrategyLocationForfait;
+import mobility.strategy.StrategyLocationMinute;
+
 
 public class MobilityServiceTest {
 
@@ -116,6 +120,79 @@ public class MobilityServiceTest {
         );
         assertTrue(rent.isActive());
         assertFalse(b104.isAvailable());
+    }
+
+    @Test
+    void calculPrixMinuteDixMinutes(){
+        LocalDateTime finDixMin = start.plusMinutes(10); // Rajoute 10min par rapport start
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        service.returnBike(rent, bibliotheque, finDixMin);
+
+        double prix = service.costOfRentalFinish(rent, new StrategyLocationMinute());
+        assertEquals(0.50, prix, 1e-6);//1e-6 c est pour les nombre apres la virgule
+        assertFalse(rent.isActive());
+    }
+
+    @Test
+    void dureeInferieureUneMinute() {
+        LocalDateTime finTrenteSec = start.plusSeconds(30); // Rajoute 30sec a start
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        service.returnBike(rent, bibliotheque, finTrenteSec);
+
+        double prixMinute = service.costOfRentalFinish(rent, new StrategyLocationMinute()); // StrategyMinute
+        double prixForfait = service.costOfRentalFinish(rent, new StrategyLocationForfait()); // StrategyForfait
+
+        assertEquals(0.0, prixMinute, 1e-6);
+        assertEquals(2.0, prixForfait, 1e-6);
+    }
+
+    @Test
+    void memeLocationDeuxStrategies() {
+        LocalDateTime finDixMin = start.plusMinutes(10);
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        service.returnBike(rent, bibliotheque, finDixMin);
+
+        RentalPricingStrategy minute = new StrategyLocationMinute();
+        RentalPricingStrategy forfait = new StrategyLocationForfait();
+
+        double coutMinute = service.costOfRentalFinish(rent, minute);
+        double coutForfait = service.costOfRentalFinish(rent, forfait);
+
+        assertEquals(0.50, coutMinute, 1e-6);
+        assertEquals(2.0, coutForfait, 1e-6);
+        assertFalse(rent.isActive());
+        assertEquals(start, rent.getStartTime());
+        assertEquals(finDixMin, rent.getReturnTime());
+    }
+
+    @Test
+    void calculPrixLocationEncoreActive() {
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> service.costOfRentalFinish(rent, new StrategyLocationMinute())
+        );
+        assertThrows(
+            IllegalStateException.class,
+            () -> service.costOfRentalFinish(rent, new StrategyLocationForfait())
+        );
+    }
+
+    @Test
+    void calculPrixParametresInvalides() {
+        LocalDateTime finDixMin = start.plusMinutes(10);
+        Rental rent = service.rentBike(alice, b104, campusNord, start);
+        service.returnBike(rent, bibliotheque, finDixMin);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> service.costOfRentalFinish(rent, null)
+        );
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> service.costOfRentalFinish(null, new StrategyLocationForfait())
+        );
     }
 
 }
