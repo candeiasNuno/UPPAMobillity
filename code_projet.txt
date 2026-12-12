@@ -119,6 +119,25 @@ public class RentalStatsObserver implements RentalObserver{
     public int getSuccesReturn(){ return this.nbReturnSucess; }
 }
 
+==> src/mobility/observer/RentalConsoleObserver.java <==
+package mobility.observer;
+import mobility.Rental;
+
+public class RentalConsoleObserver implements RentalObserver{
+/* METHODES */
+    @Override
+    public void onRentalValid(Rental rent){
+        String message = "[AFFICHAGE][EMPRUNT REUSSIT] : " + rent.getUser().getName() + " a emprunte le velo " + rent.getBike().getId();
+        System.out.println(message);
+    }
+    @Override
+    public void onReturnRentalValid(Rental rent){
+        String message = "[AFFICHAGE][RETOUR REUSSIT] : " + rent.getUser().getName() + " a restitue le velo " + rent.getBike().getId() 
+        + " a l'heure suivante :" + rent.getReturnTime();
+        System.out.println(message);
+    }
+}
+
 ==> src/mobility/observer/RentalObserver.java <==
 package mobility.observer;
 import mobility.Rental;
