@@ -7,12 +7,14 @@ import mobility.errors.RentalProcessingException;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
 import mobility.logging.*;
+import mobility.observer.RentalObserver;
 import mobility.strategy.*;
 
 public class MobilityService{
 /* VARIABLES */
     private List<Rental> listRental;
     private final EventLogger logger;
+    private final List<RentalObserver> observers; // List pour stock les observateur
 
 /* CONSTRUCTEUR */
     public MobilityService(EventLogger logger){
@@ -22,10 +24,12 @@ public class MobilityService{
             this.logger = logger;
         }
         this.listRental = new ArrayList<>();
+        this.observers = new ArrayList<>();
     }
     public MobilityService(){
         this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
         this.listRental = new ArrayList<>();
+        this.observers = new ArrayList<>();
     }
 /* METHODES */
     public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
@@ -64,6 +68,7 @@ public class MobilityService{
                         System.err.println("Erreur de journalisation : " + e.getMessage());
                     }
                     listRental.add(rent); //Ajout de la location dans la list
+                    notifyRentalSucces(rent);// Appel de la notification Rental Succes
                     System.out.println(user.getName() + " rents " + bike.getId() + "at " + startTime);
                 } else {
                     try{
@@ -124,6 +129,7 @@ public class MobilityService{
                     } catch(java.io.IOException e){
                         System.err.println("Erreur de journalisation : " + e.getMessage());
                     }
+                    notifyRentalReturned(rent); // notification de retour reussit
                     System.out.println(user.getName() + " returns " + bike.getId() + " at " + station.getName() + " at " + returnTime);
                 } else {
                     try{
@@ -156,5 +162,33 @@ public class MobilityService{
             throw new IllegalArgumentException("Pricing strategy cannot be null");
         }
         return strategy.computePrice(rent);
+    }
+
+/* METHODES OBSERVATEUR */
+    public void addObserver(RentalObserver o){
+        if(o != null && !this.observers.contains(o)){
+            this.observers.add(o);
+        }
+    }
+    public void removeObserver(RentalObserver o){
+        this.observers.remove(o);
+    }
+    private void notifyRentalSucces(Rental rent){
+        for(RentalObserver o : this.observers){
+            try{
+                o.onRentalValid(rent);
+            } catch(Exception e){
+                System.err.println("Erreur dans un observateur (rent) : " + e.getMessage());
+            }
+        }
+    }
+    private void notifyRentalReturned(Rental rent){
+        for(RentalObserver o : this.observers){
+            try{
+                o.onReturnRentalValid(rent);
+            } catch(Exception e){
+                System.err.println("Erreur dans un observateur (return) :" + e.getMessage());
+            }
+        }
     }
 }
