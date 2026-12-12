@@ -1,3 +1,53 @@
+==> src/mobility/strategy/StrategyLocationForfait.java <==
+package mobility.strategy;
+
+public class StrategyLocationForfait {
+
+}
+
+==> src/mobility/strategy/StrategyLocationMinute.java <==
+package mobility.strategy;
+import mobility.Rental;
+import java.time.Duration; // Permet de calcul la dure de la location en Minutes
+
+public class StrategyLocationMinute implements RentalPricingStrategy{
+/* VARIABLES */
+    private double priceMinute;
+
+/* CONSTRUCTEUR */
+    public StrategyLocationMinute(){
+        this.priceMinute = 0.05;
+    }
+
+/* METHODES */    
+    @Override
+    public double computePrice(Rental rent){
+        if(rent == null){
+            throw new IllegalArgumentException("Rental is Null");
+        }
+        if(rent.isActive()){
+            throw new IllegalArgumentException("Rental is Active");
+        }
+        if(rent.getStartTime() == null || rent.getReturnTime() == null){
+            throw new IllegalArgumentException("StartTime or ReturnTime == null");
+        }
+        /* 
+            Calcul de la duree entre 2 objet LocalDataTime
+            .toMinutes() renvoi un nb entier en utilisant du nb de minutes
+        */ 
+        long minutes = Duration.between(rent.getStartTime(), rent.getReturnTime()).toMinutes();
+        return this.priceMinute * minutes;
+    }
+}
+
+==> src/mobility/strategy/RentalPricingStrategy.java <==
+package mobility.strategy;
+import mobility.Rental;
+
+public interface RentalPricingStrategy {
+    double computePrice(Rental rent);
+}
+
 ==> src/mobility/Bike.java <==
 package mobility;
 
@@ -107,7 +157,7 @@ import mobility.logging.FileEventLogger;
 
 public class FileEventLoggerTest{
     @Test 
-    void writesInfoInfo(@TempDir Path dir) throws IOException{
+    void writesInfo(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");
         EventLogger logger = new FileEventLogger(file);
         logger.logInfo("Rental accepted");
@@ -118,7 +168,7 @@ public class FileEventLoggerTest{
     }
 
     @Test 
-    void writesInfoError(@TempDir Path dir) throws IOException{
+    void writesError(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");
         EventLogger logger = new FileEventLogger(file);
         logger.logError("Rental refused");
