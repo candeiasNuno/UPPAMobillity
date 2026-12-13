@@ -1,0 +1,58 @@
+EXO 1:
+- SEPARATION DES RESPONSABILITES (REPOSITORY & EXCEPTION) :
+    - Permet de decoupler la logique metier (Station, Bike, ElectricBike) du format de donnees et du mode de stockage sur disque
+    - Les classes metier ne connaissent ni le fichier ni le format texte et gardent leurs invariants (capacite max d'une station, batterie d'un velo electrique)
+
+- STATION REPOSITORY :
+    - Interface definissant deux methodes :
+        - save(List<Station> stations) pour sauvegarder les stations
+        - load() pour charger la liste des stations
+    - Permet de changer de support de stockage plus tard sans toucher aux classes metier
+
+- PERSISTENCE EXCEPTION :
+    - Exception verifiee (herite de Exception) qui signale explicitement les erreurs de persistance (lecture, ecriture, format invalide ou invariant non respecte)
+    - Oblige a traiter ou propager les erreurs proprement sans renvoyer un etat partiellement reconstruit
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+EXO 2:
+- CREATION D UN SOUS DOSSIER COMPOSANT :
+    - Permet d'isoler la logique de conversion texte <-> objets dans un package dedie
+
+- STATION SERIALIZER :
+    - Format texte choisi : #nomStation;capaciteStation|idVelo;typeVelo;batterieVelo
+        - # separe les stations (evite les collisions avec les tirets des identifiants comme B-101 ou EB-201)
+        - | separe les velos d'une station et ; separe les champs
+        - -1 est utilise comme niveau de batterie par defaut pour un velo classique (Bike)
+    - Methode serializer(List<Station> stations) :
+        - Transforme la liste de stations et leurs velos en chaine de caracteres et leve PersistenceException si la liste est null
+    - Methode deSerializer(String message) :
+        - Reconstruit les objets Station, Bike et ElectricBike selon le type lu, recupere la batterie et verifie les invariants (capacite, batterie, format)
+        - En cas d'erreur ou de donnees invalides, leve PersistenceException sans retourner d'etat incomplet
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+EXO 3:
+- CREATION D UN SOUS DOSSIER REPOSITORY :
+    - Permet de separer l'abstraction StationRepository et l'implementation concrete sur fichier
+
+- FILE STATION REPOSITORY :
+    - Implemente StationRepository en utilisant Path et Files (comme FileEventLogger) et delegue la conversion a StationSerializer
+    - Constructeur :
+        - Verifie que Path n'est pas null (IllegalArgumentException) et initialise StationSerializer
+    - Methode save(List<Station> stations) :
+        - Serialise les stations puis ecrit dans le fichier avec CREATE et TRUNCATE_EXISTING afin de creer le fichier si absent ou remplacer l'ancien contenu
+        - Convertit les IOException en PersistenceException
+    - Methode load() :
+        - Renvoie une liste vide si le fichier n'existe pas encore (Files.notExists)
+        - Sinon lit le texte du fichier, appelle deSerializer et convertit les IOException en PersistenceException
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+EXO 4:
+- TESTS UNITAIRES ET D INTEGRATION :
+    - StationSerializerTest : verifie l'aller-retour de serialisation/deserialisation, la distinction entre Bike et ElectricBike, la conservation de la batterie et le rejet des donnees/capacites invalides (PersistenceException)
+    - FileStationRepositoryTest : utilise @TempDir pour tester un scenario multi-stations avec velos classiques et electriques, un fichier absent (liste vide) et un fichier invalide (PersistenceException)
+    - Les tests des TP precedents sont conserves pour verifier la non-regression
+
+- SCENARIO DANS MAIN :
+    - Affiche en debut d'execution si le scenario est cree (fichier absent) ou charge (fichier existant)
+    - Sauvegarde, recharge dans de nouveaux objets et affiche les stations, capacites, types de velos et niveaux de batterie tout en gerant PersistenceException
+```[cite: 3, 4, 6, 7]
