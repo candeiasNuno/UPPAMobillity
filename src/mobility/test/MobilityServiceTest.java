@@ -3,17 +3,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
-
 import org.junit.jupiter.api.BeforeEach;
-
 import mobility.*;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
-
 import mobility.strategy.RentalPricingStrategy;
 import mobility.strategy.StrategyLocationForfait;
 import mobility.strategy.StrategyLocationMinute;
-
 import mobility.observer.RentalObserver;
 import mobility.observer.RentalStatsObserver;
 

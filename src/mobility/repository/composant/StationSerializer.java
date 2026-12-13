@@ -9,7 +9,7 @@ import mobility.errors.PersistenceException;
 
 /*
     FORMAT CONVERTION:
-    -nomStation;capaciteStation|idVelo;typeVelo;batterieVelo|idVelo;typeVelo;batterieVelo
+    #nomStation;capaciteStation|idVelo;typeVelo;batterieVelo|idVelo;typeVelo;batterieVelo
     MODIFICATION STATION : getCapMax | getBikes
 */
 public class StationSerializer {
@@ -19,7 +19,7 @@ public class StationSerializer {
         }
         String message = "";
         for(Station sta : stations){
-            message += "-" + sta.getName() + ";" + sta.getCapMax(); // nomStation;capaciteStation
+            message += "#" + sta.getName() + ";" + sta.getCapMax(); // nomStation;capaciteStation
             for(Bike b : sta.getBikes()){
                 int niveauBatterie = -1;
                 String typeVelo = b.getClass().getSimpleName();
@@ -43,7 +43,7 @@ public class StationSerializer {
         /*
             Decoupe en blocks . Chaque block represente 1 station
         */
-        String[] blocks = message.split("-");
+        String[] blocks = message.split("#");
 
         for (String block : blocks) {
             if (block.isEmpty()) {
