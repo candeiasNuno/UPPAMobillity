@@ -5,5 +5,9 @@ import mobility.errors.PersistenceException;
 
 public interface StationRepository {
     void save(List<Station> stations) throws PersistenceException;
-    List<Station> load(Throwable PersistenceException) throws PersistenceException;
+    List<Station> load() throws PersistenceException;
 }
+/*
+    FORMAT CONVERTION:
+    nomStation;capaciteStation;idVelo;typeVelo;batterieVelo|idVelo;typeVelo;batterieVelo;-nomStation;capaciteStation;-
+*/
