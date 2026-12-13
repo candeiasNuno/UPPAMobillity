@@ -8,7 +8,6 @@ public class Main {
     public static void main(String[] args){
 
 //Scénario de validation--------------------------------------------------------------
-
         Station campusNord = new Station("Campus Nord", 10);
         Station bibliotheque = new Station("Bibliotheque", 10);
         //creation de user
@@ -32,10 +31,6 @@ public class Main {
 
         boolean estDans2 = bibliotheque.containsBike(b104);
         System.out.println(b104.getId() + " now at Bibliotheque : " + estDans2);
-
-
- 
-
 
 //TEST TP1
 /* 

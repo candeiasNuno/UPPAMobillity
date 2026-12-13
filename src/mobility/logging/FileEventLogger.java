@@ -17,7 +17,6 @@ public class FileEventLogger implements EventLogger{
         }
         this.path = path;
     }
-
 /* METHODES */
     @Override
     public void logInfo(String message) throws IOException{

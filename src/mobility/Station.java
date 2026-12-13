@@ -43,4 +43,6 @@ public class Station {
     }
 /* GETTERS */    
     public String getName(){ return this.nom;}
+    public int getCapMax(){ return this.capaciteMax; }
+    public List<Bike> getBikes(){ return List.copyOf(this.bikes); }
 }
