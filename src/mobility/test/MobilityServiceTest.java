@@ -269,17 +269,39 @@ public class MobilityServiceTest {
             }
         };
         RentalStatsObserver stats = new RentalStatsObserver();
-
         service.addObserver(observateurDefaillant);
         service.addObserver(stats);
-
         Rental rent = assertDoesNotThrow(() -> service.rentBike(alice, b104, campusNord, start));
         assertTrue(rent.isActive());
         assertEquals(1, stats.getSuccesRental());
-
         assertDoesNotThrow(() -> service.returnBike(rent, bibliotheque, end));
         assertFalse(rent.isActive());
         assertEquals(1, stats.getSuccesReturn());
+    }
+
+    @Test
+    void empruntVeloAbsentDeLaStationNeModifiePasEtat() {
+        Bike horsStation = new Bike("B-999");
+        int tailleAvant = campusNord.getBikes().size();
+        assertThrows(
+            RentalRejectedException.class,
+            () -> service.rentBike(alice, horsStation, campusNord, start)
+        );
+        assertEquals(tailleAvant, campusNord.getBikes().size());
+        assertFalse(campusNord.containsBike(horsStation));
+        assertTrue(horsStation.isAvailable());
+    }
+
+    @Test
+    void empruntAvecParametreNullLeveExceptionSansEffetDeBord() {
+        int tailleAvant = campusNord.getBikes().size();
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> service.rentBike(null, b104, campusNord, start)
+        );
+        assertEquals(tailleAvant, campusNord.getBikes().size());
+        assertTrue(campusNord.containsBike(b104));
+        assertTrue(b104.isAvailable());
     }
 
 }

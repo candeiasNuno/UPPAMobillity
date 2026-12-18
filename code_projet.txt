@@ -388,6 +388,87 @@ public class BikeTest {
 
 }
 
+==> src/mobility/test/InMemoryStationRepositoryTest.java <==
+package mobility.test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import mobility.Bike;
+import mobility.ElectricBike;
+import mobility.Station;
+import mobility.errors.PersistenceException;
+import mobility.repository.InMemoryStationRepository;
+import mobility.repository.StationRepository;
+
+class InMemoryStationRepositoryTest {
+
+    @Test
+    void saveAndLoadPreservesStationsAndBikes() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+
+        Station s1 = new Station("Universite Pau Nord", 10);
+        s1.addBike(new Bike("B-002"));
+        s1.addBike(new ElectricBike("B-001", 100));
+
+        repo.save(List.of(s1));
+        List<Station> loaded = repo.load();
+
+        assertEquals(1, loaded.size());
+        assertEquals("Universite Pau Nord", loaded.get(0).getName());
+        assertEquals(2, loaded.get(0).getBikes().size());
+        assertInstanceOf(ElectricBike.class, loaded.get(0).getBikes().get(1));
+        assertEquals(100, ((ElectricBike) loaded.get(0).getBikes().get(1)).getBatteryLevel());
+    }
+
+    @Test
+    void modifyingOriginalAfterSaveDoesNotMutateSnapshot() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+
+        Station s1 = new Station("Parc Verdun", 5);
+        s1.addBike(new Bike("B-004"));
+
+        repo.save(List.of(s1));
+        s1.addBike(new Bike("B-999")); // Modification après save
+
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.get(0).getBikes().size());
+        assertEquals("B-004", loaded.get(0).getBikes().get(0).getId());
+    }
+
+    @Test
+    void loadBeforeSaveReturnsEmptyList() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+        assertTrue(repo.load().isEmpty());
+    }
+
+    @Test
+    void saveNullThrowsPersistenceException() {
+        StationRepository repo = new InMemoryStationRepository();
+        assertThrows(PersistenceException.class, () -> repo.save(null));
+    }
+
+    @Test
+    void secondSaveReplacesPreviousSnapshot() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+
+        Station s1 = new Station("Station 1", 2);
+        s1.addBike(new Bike("B-1"));
+        repo.save(List.of(s1));
+
+        Station s2 = new Station("Station 2", 4);
+        s2.addBike(new ElectricBike("EB-2", 75));
+        repo.save(List.of(s2));
+
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.size());
+        assertEquals("Station 2", loaded.get(0).getName());
+        assertEquals(4, loaded.get(0).getCapMax());
+        assertEquals("EB-2", loaded.get(0).getBikes().get(0).getId());
+        assertEquals(75, ((ElectricBike) loaded.get(0).getBikes().get(0)).getBatteryLevel());
+    }
+}
 ==> src/mobility/test/MobilityServiceTest.java <==
 package mobility.test;
 import org.junit.jupiter.api.Test;
@@ -660,17 +741,39 @@ public class MobilityServiceTest {
             }
         };
         RentalStatsObserver stats = new RentalStatsObserver();
-
         service.addObserver(observateurDefaillant);
         service.addObserver(stats);
-
         Rental rent = assertDoesNotThrow(() -> service.rentBike(alice, b104, campusNord, start));
         assertTrue(rent.isActive());
         assertEquals(1, stats.getSuccesRental());
-
         assertDoesNotThrow(() -> service.returnBike(rent, bibliotheque, end));
         assertFalse(rent.isActive());
         assertEquals(1, stats.getSuccesReturn());
+    }
+
+    @Test
+    void empruntVeloAbsentDeLaStationNeModifiePasEtat() {
+        Bike horsStation = new Bike("B-999");
+        int tailleAvant = campusNord.getBikes().size();
+        assertThrows(
+            RentalRejectedException.class,
+            () -> service.rentBike(alice, horsStation, campusNord, start)
+        );
+        assertEquals(tailleAvant, campusNord.getBikes().size());
+        assertFalse(campusNord.containsBike(horsStation));
+        assertTrue(horsStation.isAvailable());
+    }
+
+    @Test
+    void empruntAvecParametreNullLeveExceptionSansEffetDeBord() {
+        int tailleAvant = campusNord.getBikes().size();
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> service.rentBike(null, b104, campusNord, start)
+        );
+        assertEquals(tailleAvant, campusNord.getBikes().size());
+        assertTrue(campusNord.containsBike(b104));
+        assertTrue(b104.isAvailable());
     }
 
 }
@@ -870,6 +973,42 @@ public interface StationRepository {
     void save(List<Station> stations) throws PersistenceException;
     List<Station> load() throws PersistenceException;
 }
+==> src/mobility/repository/InMemoryStationRepository.java <==
+package mobility.repository;
+import java.util.ArrayList;
+import java.util.List;
+import mobility.Station;
+import mobility.errors.PersistenceException;
+import mobility.repository.composant.StationSerializer;
+
+public class InMemoryStationRepository implements StationRepository{
+/* VARIABLES */    
+    private final StationSerializer serializer;
+    private String saveInmemory;
+
+/* CONSTRUCTEUR */
+    public InMemoryStationRepository(){
+        this.serializer = new StationSerializer();
+        this.saveInmemory = null;
+    }
+
+/* METHODES */
+    @Override
+    public void save(List<Station> stations) throws PersistenceException{
+        this.saveInmemory = this.serializer.serializer(stations);
+    }
+
+    @Override
+    public List<Station> load() throws PersistenceException{
+        if (this.saveInmemory == null){
+            return new ArrayList<>();
+        }
+
+        return this.serializer.deSerializer(this.saveInmemory);
+    }
+
+}
+
 ==> src/mobility/repository/composant/StationSerializer.java <==
 package mobility.repository.composant;
 
@@ -1315,54 +1454,92 @@ public interface EventLogger {
 ==> src/Main.java <==
 import mobility.*;
 import mobility.errors.PersistenceException;
+import mobility.observer.RentalStatsObserver;
 import mobility.repository.FileStationRepository;
 import mobility.repository.StationRepository;
+import mobility.strategy.RentalPricingStrategy;
+import mobility.strategy.StrategyLocationForfait;
+import mobility.strategy.StrategyLocationMinute;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class Main {
     public static void main(String[] args){
-        Path saveFile = Paths.get("stationsTp6.txt"); //Chemin vers notre fichier 
+        Path saveFile = Paths.get("stationsTp7.txt"); //Chemin vers notre fichier 
         StationRepository repository = new FileStationRepository(saveFile); // Cretaion du repositoire de sauvegarde
+
+        MobilityService service = new MobilityService();
+        RentalStatsObserver statsObserver = new RentalStatsObserver();
+        service.addObserver(statsObserver);
+
         List<Station> stations;
         try{
             if(Files.notExists(saveFile)){
-            System.out.println("==== SCENARIO CREE ====");
+                System.out.println("==== SCENARIO CREE ====");
+                
+                Station stat1 = new Station("Universite Pau Nord", 10);
+                Bike eleBike1 = new ElectricBike("B-001", 100);
+                Bike bike1 = new Bike("B-002");
+
+                Station stat2 = new Station("Parc Verdun", 7);
+                Bike eleBike2 = new ElectricBike("B-003", 88);
+                Bike bike2 = new Bike("B-004");
+
+                stat1.addBike(bike1);
+                stat1.addBike(eleBike1);
+                stat2.addBike(bike2);
+                stat2.addBike(eleBike2);
+
+                stations = List.of(stat1, stat2);
+            } else{
+                System.out.println("==== SCENARIO CHARGE ====");
+                stations = repository.load(); // On recupere les stations
+            }
+        if (stations.size() >= 2 && !stations.get(0).getBikes().isEmpty()){
+            Station origine = stations.get(0);
+            Station destination = stations.get(1);
+            Bike veloEmprunte = origine.getBikes().get(0);
+            User alice = new User("U-001", "Alice");
+
+            LocalDateTime debut = LocalDateTime.of(2026, 12, 18, 9, 0);
+            LocalDateTime fin = debut.plusMinutes(25);
+
+            System.out.println("=== DEMO LOCATION ===");
+            Rental location = service.rentBike(alice, veloEmprunte, origine, debut);
+            service.returnBike(location, destination, fin);
             
-            Station stat1 = new Station("Universite Pau Nord", 10);
-            Bike eleBike1 = new ElectricBike("B-001", 100);
-            Bike bike1 = new Bike("B-002");
+            RentalPricingStrategy strategieMinute = new StrategyLocationMinute();
+            RentalPricingStrategy strategieForfait = new StrategyLocationForfait();
 
-            Station stat2 = new Station("Parc Verdun", 7);
-            Bike eleBike2 = new ElectricBike("B-003", 88);
-            Bike bike2 = new Bike("B-004");
+            double coutMinute = service.costOfRentalFinish(location, strategieMinute);
+            double coutForfait = service.costOfRentalFinish(location, strategieForfait);
 
-            stat1.addBike(bike1);
-            stat1.addBike(eleBike1);
-            stat2.addBike(bike2);
-            stat2.addBike(eleBike2);
-
-            stations = List.of(stat1, stat2);
-            repository.save(stations);
-        } else{
-            System.out.println("==== SCENARIO CHARGE ====");
-            stations = repository.load(); // On recupere les stations
+            System.out.println("  - Cout (minute)  | Prix : " + coutMinute + " EUR");
+            System.out.println("  - Cout (forfait) | Prix : " + coutForfait + " EUR");
+            System.out.println("  - Stats observateur | Emprunts : " + statsObserver.getSuccesRental() + " | Retours : " + statsObserver.getSuccesReturn());
         }
-        List<Station> reloaded = repository.load(); // On les reload dans un autre objet comme demande dans le TP6
-        System.out.println("--- Nombre de Stations recharge : " + reloaded.size() + " ---");
-        for(Station s : reloaded){
-            System.out.println(" -- Station " + s.getName() + " (capacite max : " + s.getCapMax() + ")");
-            for(Bike b : s.getBikes()){
-                if(b instanceof ElectricBike eb){
-                    System.out.println("  - Electrique Bike | ID : " + eb.getId() + " Batterie : " + eb.getBatteryLevel() + "%");
-                } else{
-                    System.out.println("  - Bike | ID : " + b.getId());
+        repository.save(stations);
+
+        List<Station> reloaded = repository.load();
+            System.out.println("\n==== ETAT RECHARGE DEPUIS " + saveFile.getFileName() + " ====");
+            System.out.println("Nombre de stations : " + reloaded.size());
+            for (Station s : reloaded) {
+                System.out.println(" - Station " + s.getName() + " (capacite max : " + s.getCapMax() + ")");
+                for (Bike b : s.getBikes()) {
+                    if (b instanceof ElectricBike eb) {
+                        System.out.println(
+                            "    * ElectricBike | ID : " + eb.getId()
+                                + " | Batterie : " + eb.getBatteryLevel() + "%"
+                        );
+                    } else {
+                        System.out.println("    * Bike | ID : " + b.getId());
+                    }
                 }
             }
-        }
         
     } catch (PersistenceException e){
         System.err.println("Erreur de persistance : " + e.getMessage());

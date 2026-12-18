@@ -1,1 +1,0 @@
-#Universite Pau Nord;10|B-002;Bike;-1|B-001;ElectricBike;100#Parc Verdun;7|B-004;Bike;-1|B-003;ElectricBike;88
