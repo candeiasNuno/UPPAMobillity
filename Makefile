@@ -3,43 +3,48 @@ JAVAC = javac
 JAVA = java
 SRC_DIR = src
 BIN_DIR = bin
+LIB_DIR = lib
 
-# Fichiers sources du projet (hors tests JUnit)
+JUNIT_JAR = $(LIB_DIR)/junit-platform-console-standalone-1.14.5.jar
+SQLITE_JAR = $(LIB_DIR)/sqlite-jdbc-3.55.0.0-natives-all.jar
+
 SOURCES = \
 	$(SRC_DIR)/mobility/Bike.java \
 	$(SRC_DIR)/mobility/ElectricBike.java \
 	$(SRC_DIR)/mobility/User.java \
 	$(SRC_DIR)/mobility/Station.java \
 	$(SRC_DIR)/mobility/Rental.java \
+	$(SRC_DIR)/mobility/errors/PersistenceException.java \
 	$(SRC_DIR)/mobility/errors/RentalProcessingException.java \
 	$(SRC_DIR)/mobility/errors/RentalRejectedException.java \
 	$(SRC_DIR)/mobility/errors/StationFullException.java \
 	$(SRC_DIR)/mobility/logging/EventLogger.java \
 	$(SRC_DIR)/mobility/logging/FileEventLogger.java \
+	$(SRC_DIR)/mobility/repository/StationRepository.java \
+	$(SRC_DIR)/mobility/repository/JdbcStationRepository.java \
 	$(SRC_DIR)/mobility/MobilityService.java \
 	$(SRC_DIR)/Main.java
 
-# Cible par défaut : compile le projet
 all: compile
 
 compile:
 	mkdir -p $(BIN_DIR)
-	$(JAVAC) -d $(BIN_DIR) -sourcepath $(SRC_DIR) $(SOURCES)
+	$(JAVAC) -d $(BIN_DIR) -sourcepath $(SRC_DIR) -cp "$(LIB_DIR)/*" $(SOURCES)
 
-# Exécute la classe Main (génère/complète mobility.log à la racine)
 run: compile
-	$(JAVA) -cp $(BIN_DIR) Main
+	$(JAVA) -cp "$(BIN_DIR):$(LIB_DIR)/*" Main
 
-# Affiche le contenu de mobility.log s'il existe
+test-jdbc: compile
+	$(JAVAC) -d $(BIN_DIR) -sourcepath $(SRC_DIR) -cp "$(BIN_DIR):$(JUNIT_JAR):$(SQLITE_JAR)" $(SRC_DIR)/mobility/test/JdbcStationRepositoryTest.java
+	$(JAVA) -jar $(JUNIT_JAR) --class-path "$(BIN_DIR):$(SQLITE_JAR)" --select-class mobility.test.JdbcStationRepositoryTest
+
 log:
 	@if [ -f mobility.log ]; then cat mobility.log; else echo "Aucun fichier mobility.log pour le moment."; fi
 
-# Nettoie les fichiers compilés (conserve mobility.log)
 clean:
 	rm -rf $(BIN_DIR)
 
-# Nettoie les fichiers compilés ET le fichier de log
 clean-all: clean
 	rm -f mobility.log
 
-.PHONY: all compile run log clean clean-all
+.PHONY: all compile run test-jdbc log clean clean-all

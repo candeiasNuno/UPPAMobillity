@@ -1,3 +1,687 @@
+==> src/Main.java <==
+import mobility.*;
+import mobility.errors.PersistenceException;
+import mobility.observer.RentalStatsObserver;
+import mobility.repository.FileStationRepository;
+import mobility.repository.StationRepository;
+import mobility.strategy.RentalPricingStrategy;
+import mobility.strategy.StrategyLocationForfait;
+import mobility.strategy.StrategyLocationMinute;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.List;
+/*
+    IMPORTANT : POUR LE SCENARIO DE DEMONSTRATION SI VOUS COMPILES PLUSIERS FOIS CE SCENARIO (3 FOIS) CELA VIDERA 1 DES 2 STATIONS 
+    ET DONC LES PROCHAIN COMPILATION N AFFICHERONS PAS DE DEMO VU QU UNE STATION EST VIDE
+
+    POUR REGLE SE PROBLEME VEILLEUZ SUPPRIME LE FICHIER "stationsTp7.txt" AINCI VOUS POURRAIS RE COMPILE 3 NOUVEL FOIS
+    SE PROBLMEME VIENS DE NOTRE CHOIX DE FAIRE LA DEMO AVEC LE FICHIER TXT ET NON EN MEMOIRE RAM 
+    CAR ON TROUVE QUE C EST PLUS VISUELLE D AVOIR ACCES AUX FICHIER TEXTE POUR L EVOLUTION DES STATIONS
+*/
+public class Main {
+    public static void main(String[] args){
+        Path saveFile = Paths.get("stationsTp7.txt"); //Chemin vers notre fichier 
+        StationRepository repository = new FileStationRepository(saveFile); // Cretaion du repositoire de sauvegarde
+
+        MobilityService service = new MobilityService();
+        RentalStatsObserver statsObserver = new RentalStatsObserver();
+        service.addObserver(statsObserver);
+
+        List<Station> stations;
+        try{
+            if(Files.notExists(saveFile)){
+                System.out.println("==== SCENARIO CREE ====");
+                
+                Station stat1 = new Station("Universite Pau Nord", 10);
+                Bike eleBike1 = new ElectricBike("B-001", 100);
+                Bike bike1 = new Bike("B-002");
+
+                Station stat2 = new Station("Parc Verdun", 7);
+                Bike eleBike2 = new ElectricBike("B-003", 88);
+                Bike bike2 = new Bike("B-004");
+
+                stat1.addBike(bike1);
+                stat1.addBike(eleBike1);
+                stat2.addBike(bike2);
+                stat2.addBike(eleBike2);
+
+                stations = List.of(stat1, stat2);
+            } else{
+                System.out.println("==== SCENARIO CHARGE ====");
+                stations = repository.load(); // On recupere les stations
+            }
+        if (stations.size() >= 2 && !stations.get(0).getBikes().isEmpty()){
+            Station origine = stations.get(0);
+            Station destination = stations.get(1);
+            Bike veloEmprunte = origine.getBikes().get(0);
+            User alice = new User("U-001", "Alice");
+
+            LocalDateTime debut = LocalDateTime.of(2026, 12, 18, 9, 0);
+            LocalDateTime fin = debut.plusMinutes(25);
+
+            System.out.println("=== DEMO LOCATION ===");
+            Rental location = service.rentBike(alice, veloEmprunte, origine, debut);
+            service.returnBike(location, destination, fin);
+            
+            RentalPricingStrategy strategieMinute = new StrategyLocationMinute();
+            RentalPricingStrategy strategieForfait = new StrategyLocationForfait();
+
+            double coutMinute = service.costOfRentalFinish(location, strategieMinute);
+            double coutForfait = service.costOfRentalFinish(location, strategieForfait);
+
+            System.out.println("  - Cout (minute)  | Prix : " + coutMinute + " EUR");
+            System.out.println("  - Cout (forfait) | Prix : " + coutForfait + " EUR");
+            System.out.println("  - Stats observateur | Emprunts : " + statsObserver.getSuccesRental() + " | Retours : " + statsObserver.getSuccesReturn());
+        }
+        repository.save(stations);
+
+        List<Station> reloaded = repository.load();
+            System.out.println("\n==== ETAT RECHARGE DEPUIS " + saveFile.getFileName() + " ====");
+            System.out.println("Nombre de stations : " + reloaded.size());
+            for (Station s : reloaded) {
+                System.out.println(" - Station " + s.getName() + " (capacite max : " + s.getCapMax() + ")");
+                for (Bike b : s.getBikes()) {
+                    if (b instanceof ElectricBike eb) {
+                        System.out.println(
+                            "    * ElectricBike | ID : " + eb.getId()
+                                + " | Batterie : " + eb.getBatteryLevel() + "%"
+                        );
+                    } else {
+                        System.out.println("    * Bike | ID : " + b.getId());
+                    }
+                }
+            }
+        
+    } catch (PersistenceException e){
+        System.err.println("Erreur de persistance : " + e.getMessage());
+    }
+        
+
+    }
+        
+
+}
+
+==> src/mobility/Station.java <==
+package mobility;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Station {
+/* VARIABLES */     
+    private String nom;
+    private int capaciteMax;
+    private List<Bike> bikes;
+
+/* CONSTRUCTEUR */
+    public Station(String nom, int capaciteMax){
+        this.nom = nom;
+        this.capaciteMax = capaciteMax;
+        this.bikes = new ArrayList<>();
+    }
+
+/* METHODES */
+    public boolean isFull() {
+    	if(this.bikes.size() == this.capaciteMax) {
+    		return true;
+    	} else {
+    		return false;
+    	}
+    }
+    public void addBike(Bike bike) {
+    	if(this.isFull()) {
+    		throw new IllegalStateException("Station is full");
+    	} else {
+    		this.bikes.add(bike);
+    		System.out.println(bike.getId() + " initially at " + this.nom);
+    	}
+    }
+    public void removeBike(Bike bike) {
+    	if(this.bikes.remove(bike)) {
+    		System.out.println("Bike remove !");
+    	} else {
+    		System.out.println("Bike not found !");
+    	}
+    }
+    public boolean containsBike(Bike bike) {
+    	return this.bikes.contains(bike);
+    }
+/* GETTERS */    
+    public String getName(){ return this.nom;}
+    public int getCapMax(){ return this.capaciteMax; }
+    public List<Bike> getBikes(){ return List.copyOf(this.bikes); }
+}
+
+==> src/mobility/observer/RentalObserver.java <==
+package mobility.observer;
+import mobility.Rental;
+
+public interface RentalObserver {
+    void onRentalValid(Rental rent); // Evenement quand emprunt Reussit
+    void onReturnRentalValid(Rental rent); // Evenement quand retout Reussit
+}
+
+==> src/mobility/observer/RentalConsoleObserver.java <==
+package mobility.observer;
+import mobility.Rental;
+
+public class RentalConsoleObserver implements RentalObserver{
+/* METHODES */
+    @Override
+    public void onRentalValid(Rental rent){
+        if(rent == null){
+            throw new IllegalArgumentException("Rental est null");
+        }
+        String message = "[AFFICHAGE][EMPRUNT REUSSIT] : " + rent.getUser().getName() + " a emprunte le velo " + rent.getBike().getId();
+        System.out.println(message);
+    }
+    @Override
+    public void onReturnRentalValid(Rental rent){
+        if(rent == null){
+            throw new IllegalArgumentException("Rental est null");
+        }
+        String message = "[AFFICHAGE][RETOUR REUSSIT] : " + rent.getUser().getName() + " a restitue le velo " + rent.getBike().getId() 
+        + " a l'heure suivante : " + rent.getReturnTime();
+        System.out.println(message);
+    }
+}
+
+==> src/mobility/observer/RentalStatsObserver.java <==
+package mobility.observer;
+import mobility.Rental;
+
+public class RentalStatsObserver implements RentalObserver{
+/* VARIABLES */
+    private int nbRentalSucess;
+    private int nbReturnSucess;
+
+/* CONSTRUCTEUR */
+    public RentalStatsObserver(){
+        this.nbRentalSucess = 0;
+        this.nbReturnSucess = 0;
+    }
+
+/* METHODES */
+    @Override
+    public void onRentalValid(Rental rent){
+        if(rent == null){
+            throw new IllegalArgumentException("Rental est null");
+        }
+        this.nbRentalSucess++;
+    }
+    @Override
+    public void onReturnRentalValid(Rental rent){
+        if(rent == null){
+            throw new IllegalArgumentException("Rental est null");
+        }
+        this.nbReturnSucess++;
+    }
+
+/* GETTERS */
+    public int getSuccesRental(){ return this.nbRentalSucess; }
+    public int getSuccesReturn(){ return this.nbReturnSucess; }
+}
+
+==> src/mobility/MobilityService.java <==
+package mobility;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import mobility.errors.RentalProcessingException;
+import mobility.errors.RentalRejectedException;
+import mobility.errors.StationFullException;
+import mobility.logging.*;
+import mobility.observer.RentalObserver;
+import mobility.strategy.*;
+
+public class MobilityService{
+/* VARIABLES */
+    private List<Rental> listRental;
+    private final EventLogger logger;
+    private final List<RentalObserver> observers; // List pour stock les observateur
+
+/* CONSTRUCTEUR */
+    public MobilityService(EventLogger logger){
+        if(logger == null){
+            this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
+        } else{
+            this.logger = logger;
+        }
+        this.listRental = new ArrayList<>();
+        this.observers = new ArrayList<>();
+    }
+    public MobilityService(){
+        this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
+        this.listRental = new ArrayList<>();
+        this.observers = new ArrayList<>();
+    }
+/* METHODES */
+    public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
+        Rental rent = null;
+        //Si paramettre = null alors erreur
+        if(user == null || bike == null || station == null || startTime == null){
+            try{
+                logger.logError("- Rental refused: Paramettre null");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
+            throw new IllegalArgumentException("1 des paramettres de base est = null");
+        }
+        //Parcours de la liste des locations
+        for (Rental b : listRental) {
+            //Si 1 location actif avec notre Bike existe alors erreur
+            if(b.getBike().getId().equals(bike.getId()) && b.isActive()){
+                try{
+                    logger.logError("- Rental refused: Bike deja en LOcation");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
+                throw new RentalRejectedException("1 location est deja en cours avec se Bike", null);
+            }
+        }
+        if(bike.canBeRented()){
+            if(station.containsBike(bike)){
+                station.removeBike(bike);
+                bike.setAvailable(false);
+                rent = new Rental(user, bike, startTime);
+                /* CAS D'ERREUR TECHNIQUE */
+                if(!station.containsBike(bike) && !bike.isAvailable() && rent != null){
+                    try{
+                        logger.logInfo("- Rental accepted : " + bike.getId());
+                    } catch (java.io.IOException e){
+                        System.err.println("Erreur de journalisation : " + e.getMessage());
+                    }
+                    listRental.add(rent); //Ajout de la location dans la list
+                    notifyRentalSucces(rent);// Appel de la notification Rental Succes
+                    System.out.println(user.getName() + " rents " + bike.getId() + "at " + startTime);
+                } else {
+                    try{
+                        logger.logError("- Rental refused: Erreur technique");
+                    } catch(java.io.IOException e){
+                        System.err.println("Erreur de journalisation : " + e.getMessage());
+                    }
+                    throw new RentalProcessingException("Erreur technique dans rentBike !", null);
+                }
+                
+            } else{
+                try{
+                    logger.logError("- Rental refused: Station ne contient pas bike");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
+                throw new RentalRejectedException(" Bike does not belong to this station !", null);
+            }
+        } else{
+            try{
+                logger.logError("- Rental refused: Bike pas disponible");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
+            throw new RentalRejectedException("Bike cannot be rented!", new Throwable("Battery < 10 or avaible = false"));
+        }
+        return rent;
+    }    
+    public void returnBike(Rental rent, Station station,  LocalDateTime returnTime){
+        //Verification des parametres
+        if(rent == null || station == null || returnTime == null){
+            try{
+                logger.logError("- Return refused: Paramettre null");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
+            throw new IllegalArgumentException("1 des paramettres de base est = null");
+        }
+        if(rent.isActive()){
+            if(returnTime.isBefore(rent.getStartTime())){
+                try{
+                    logger.logError("- Return refused: returnTime < strartTime");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
+                throw new RentalRejectedException("returnTime < strartTime", null);
+            }
+            if(!station.isFull()){
+                Bike bike = rent.getBike();
+                User user = rent.getUser();
+                rent.finish(returnTime);
+                station.addBike(bike);
+                bike.setAvailable(true);
+                /* CAS D'ERREUR TECHNIQUE */
+                if(station.containsBike(bike) && bike.isAvailable() && !rent.isActive()){
+                    try{
+                        logger.logInfo("Return accepted: " + rent.getBike().getId());
+                    } catch(java.io.IOException e){
+                        System.err.println("Erreur de journalisation : " + e.getMessage());
+                    }
+                    notifyRentalReturned(rent); // notification de retour reussit
+                    System.out.println(user.getName() + " returns " + bike.getId() + " at " + station.getName() + " at " + returnTime);
+                } else {
+                    try{
+                        logger.logError("- Return refused: Erreur techique dans le returnBikes");
+                    } catch(java.io.IOException e){
+                        System.err.println("Erreur de journalisation : " + e.getMessage());
+                    }
+                    throw new RentalProcessingException("Erreur technique dans returnBike !", null);
+                }
+            } else{
+                try{
+                    logger.logError("- Return refused: Station Full");
+                } catch(java.io.IOException e){
+                    System.err.println("Erreur de journalisation : " + e.getMessage());
+                }
+                throw new StationFullException();
+            }
+        } else{
+            try{
+                logger.logError("- Return refused: Location non Actif");
+            } catch(java.io.IOException e){
+                System.err.println("Erreur de journalisation : " + e.getMessage());
+            }
+            throw new IllegalStateException(" Location not actif !");
+        }
+    }
+    /* On a decide d'integre le calcul du prix de la location hors de returnBike pour evite de la surcharges */
+    public double costOfRentalFinish(Rental rent, RentalPricingStrategy strategy){
+        if (strategy == null) {
+            throw new IllegalArgumentException("Pricing strategy cannot be null");
+        }
+        return strategy.computePrice(rent);
+    }
+
+/* METHODES OBSERVATEUR */
+    public void addObserver(RentalObserver o){
+        if(o != null && !this.observers.contains(o)){
+            this.observers.add(o);
+        }
+    }
+    public void removeObserver(RentalObserver o){
+        this.observers.remove(o);
+    }
+    private void notifyRentalSucces(Rental rent){
+        for(RentalObserver o : this.observers){
+            try{
+                o.onRentalValid(rent);
+            } catch(Exception e){
+                System.err.println("Erreur dans un observateur (rent) : " + e.getMessage());
+            }
+        }
+    }
+    private void notifyRentalReturned(Rental rent){
+        for(RentalObserver o : this.observers){
+            try{
+                o.onReturnRentalValid(rent);
+            } catch(Exception e){
+                System.err.println("Erreur dans un observateur (return) :" + e.getMessage());
+            }
+        }
+    }
+}
+==> src/mobility/repository/InMemoryStationRepository.java <==
+package mobility.repository;
+import java.util.ArrayList;
+import java.util.List;
+import mobility.Station;
+import mobility.errors.PersistenceException;
+import mobility.repository.composant.StationSerializer;
+
+public class InMemoryStationRepository implements StationRepository{
+/* VARIABLES */    
+    private final StationSerializer serializer;
+    private String saveInmemory;
+
+/* CONSTRUCTEUR */
+    public InMemoryStationRepository(){
+        this.serializer = new StationSerializer();
+        this.saveInmemory = null;
+    }
+
+/* METHODES */
+    @Override
+    public void save(List<Station> stations) throws PersistenceException{
+        this.saveInmemory = this.serializer.serializer(stations);
+    }
+
+    @Override
+    public List<Station> load() throws PersistenceException{
+        if (this.saveInmemory == null){
+            return new ArrayList<>();
+        }
+
+        return this.serializer.deSerializer(this.saveInmemory);
+    }
+
+}
+
+==> src/mobility/repository/JdbcStationRepository.java <==
+package mobility.repository;
+
+public class JdbcStationRepository  implements StationRepository{
+
+}
+
+==> src/mobility/repository/StationRepository.java <==
+package mobility.repository;
+import mobility.Station;
+import java.util.List;
+import mobility.errors.PersistenceException;
+
+public interface StationRepository {
+    void save(List<Station> stations) throws PersistenceException;
+    List<Station> load() throws PersistenceException;
+}
+==> src/mobility/repository/FileStationRepository.java <==
+package mobility.repository;
+import mobility.Station;
+
+import java.util.ArrayList;
+import java.util.List;
+import mobility.errors.PersistenceException;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.io.IOException;
+
+import mobility.repository.composant.*;
+
+public class FileStationRepository implements StationRepository{
+/* VARIABLES */ 
+    private final Path path;
+    private final StationSerializer serializer;
+
+/* CONSTRUCTEUR */
+    public FileStationRepository(Path path){
+        if(path == null){
+            throw new IllegalArgumentException("Path ne doit pas être null");
+        }
+        this.path = path;
+        this.serializer = new StationSerializer();
+    }
+
+    @Override
+    public void save(List<Station> stations) throws PersistenceException{
+        String serialized = this.serializer.serializer(stations); // On appel la fonction qui va serializer la List
+        try{
+            /*
+                On ecrit dans le fichier qui a pour chemin path
+                Soit on le cree si il existe pas sinon on le remplace
+            */
+            Files.writeString(
+            this.path,
+            serialized,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.TRUNCATE_EXISTING
+        );
+        } catch(IOException e){
+            throw new PersistenceException("Erreur lors de la sauvegarde dans le fichier : " + this.path, e);
+        }
+    }
+
+    @Override
+    public List<Station> load() throws PersistenceException{
+        /* Si le fichier exist pas On renvoi une list vide */
+        if (Files.notExists(this.path)){
+            return new ArrayList<>();
+        }
+        try{
+            /* On recupere le texte et on l envoi a notre methode  */
+            String texte = Files.readString(this.path);
+            return this.serializer.deSerializer(texte);
+        } catch(IOException e){
+            throw new PersistenceException("Erreur lors de la lecture du fichier : " + this.path, e);
+        }
+    }
+}
+
+==> src/mobility/repository/composant/StationSerializer.java <==
+package mobility.repository.composant;
+
+import java.util.ArrayList;
+import java.util.List;
+import mobility.Bike;
+import mobility.ElectricBike;
+import mobility.Station;
+import mobility.errors.PersistenceException;
+
+/*
+    FORMAT CONVERTION:
+    #nomStation;capaciteStation|idVelo;typeVelo;batterieVelo|idVelo;typeVelo;batterieVelo
+    MODIFICATION STATION : getCapMax | getBikes
+*/
+public class StationSerializer {
+    public String serializer(List<Station> stations) throws PersistenceException{
+        if(stations == null){
+            throw new PersistenceException("Stations = null");
+        }
+        String message = "";
+        for(Station sta : stations){
+            message += "#" + sta.getName() + ";" + sta.getCapMax(); // nomStation;capaciteStation
+            for(Bike b : sta.getBikes()){
+                int niveauBatterie = -1;
+                String typeVelo = b.getClass().getSimpleName();
+                if(b instanceof ElectricBike){
+                    niveauBatterie = ((ElectricBike)b).getBatteryLevel(); // On recupere le niveau de batterie
+                }
+                message += "|" + b.getId() + ";" + typeVelo + ";" + niveauBatterie; 
+                // |idVelo;typeVelo;batterieVelo
+            }
+        }
+        return message;
+    }
+    public List<Station> deSerializer(String message) throws PersistenceException{
+        if (message == null) {
+            throw new PersistenceException("Message = null");
+        }
+        if (message.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Station> stations = new ArrayList<>();
+        /*
+            Decoupe en blocks . Chaque block represente 1 station
+        */
+        String[] blocks = message.split("#");
+
+        for (String block : blocks) {
+            if (block.isEmpty()) {
+                continue;
+            }
+            try {
+                /* Decoupe le block Stations */
+                String[] parts = block.split("\\|");
+                String[] stationFields = parts[0].split(";");
+
+                /* Verifie si les 2 champs de Station sont bien present*/
+                if (stationFields.length != 2) {
+                    throw new PersistenceException("Format de station invalide : " + parts[0]);
+                }
+
+                String nomStation = stationFields[0];
+                int capaciteStation = Integer.parseInt(stationFields[1]);
+                Station station = new Station(nomStation, capaciteStation); // Creation de la station
+
+                for (int i = 1; i < parts.length; i++) {
+                    /* Decoupe les en block Les velos */
+                    String[] bikeFields = parts[i].split(";");
+                    /* Verifie que les 3 champ sont bien present */
+                    if (bikeFields.length != 3) {
+                        throw new PersistenceException("Format de vélo invalide : " + parts[i]);
+                    }
+
+                    String idVelo = bikeFields[0];
+                    String typeVelo = bikeFields[1];
+                    int batterie = Integer.parseInt(bikeFields[2]);
+                    /* Creation du velo selon sont type  */
+                    Bike bike;
+                    if ("ElectricBike".equals(typeVelo)) {
+                        bike = new ElectricBike(idVelo, batterie);
+                    } else if ("Bike".equals(typeVelo)) {
+                        bike = new Bike(idVelo);
+                    } else {
+                        throw new PersistenceException("Type de vélo inconnu : " + typeVelo);
+                    }
+
+                    station.addBike(bike); // On l ajoute a la sation cree precedaments
+                }
+                stations.add(station); // Ajout de la station dans la List
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                throw new PersistenceException("Erreur lors de la désérialisation : " + block, e); 
+                // Recupere les erreur possible lords des conversion, etc
+            }
+        }
+        return stations;
+    }
+}
+
+
+
+==> src/mobility/Rental.java <==
+package mobility;
+import java.time.LocalDateTime;
+
+public class Rental {
+/* VARIABLES */	
+	private User user;
+	private Bike bike;
+	private LocalDateTime startTime;
+	private LocalDateTime returnTime;
+	
+/* CONSTRUCTEUR */
+	public Rental(User user, Bike bike, LocalDateTime startTime) {
+		this.user = user;
+		this.bike = bike;
+		this.startTime = startTime;
+		this.returnTime = null;
+	}
+	
+/* METHODES */	
+	public void finish(LocalDateTime returnTime) {
+		if(returnTime == null ||returnTime.isBefore(this.startTime)) {
+			throw new IllegalStateException("Return Time < Start Time !");
+		} else {
+			this.returnTime = returnTime;
+			System.out.println("Location finish !");
+			
+		}
+		
+	}
+ 	public boolean isActive() {
+		return this.returnTime == null;
+	}
+
+	
+/* GETTERS */	
+	public User getUser() { return this.user; }
+	public Bike getBike() { return this.bike; }
+	public LocalDateTime getStartTime() { return this.startTime ; }
+	public LocalDateTime getReturnTime() { return this.returnTime ; }
+
+	
+}
+
 ==> src/mobility/strategy/StrategyLocationForfait.java <==
 package mobility.strategy;
 import mobility.Rental;
@@ -83,291 +767,43 @@ public interface RentalPricingStrategy {
     double computePrice(Rental rent);
 }
 
-==> src/mobility/observer/RentalStatsObserver.java <==
-package mobility.observer;
-import mobility.Rental;
-
-public class RentalStatsObserver implements RentalObserver{
-/* VARIABLES */
-    private int nbRentalSucess;
-    private int nbReturnSucess;
-
-/* CONSTRUCTEUR */
-    public RentalStatsObserver(){
-        this.nbRentalSucess = 0;
-        this.nbReturnSucess = 0;
-    }
-
-/* METHODES */
-    @Override
-    public void onRentalValid(Rental rent){
-        if(rent == null){
-            throw new IllegalArgumentException("Rental est null");
-        }
-        this.nbRentalSucess++;
-    }
-    @Override
-    public void onReturnRentalValid(Rental rent){
-        if(rent == null){
-            throw new IllegalArgumentException("Rental est null");
-        }
-        this.nbReturnSucess++;
-    }
-
-/* GETTERS */
-    public int getSuccesRental(){ return this.nbRentalSucess; }
-    public int getSuccesReturn(){ return this.nbReturnSucess; }
-}
-
-==> src/mobility/observer/RentalConsoleObserver.java <==
-package mobility.observer;
-import mobility.Rental;
-
-public class RentalConsoleObserver implements RentalObserver{
-/* METHODES */
-    @Override
-    public void onRentalValid(Rental rent){
-        if(rent == null){
-            throw new IllegalArgumentException("Rental est null");
-        }
-        String message = "[AFFICHAGE][EMPRUNT REUSSIT] : " + rent.getUser().getName() + " a emprunte le velo " + rent.getBike().getId();
-        System.out.println(message);
-    }
-    @Override
-    public void onReturnRentalValid(Rental rent){
-        if(rent == null){
-            throw new IllegalArgumentException("Rental est null");
-        }
-        String message = "[AFFICHAGE][RETOUR REUSSIT] : " + rent.getUser().getName() + " a restitue le velo " + rent.getBike().getId() 
-        + " a l'heure suivante : " + rent.getReturnTime();
-        System.out.println(message);
-    }
-}
-
-==> src/mobility/observer/RentalObserver.java <==
-package mobility.observer;
-import mobility.Rental;
-
-public interface RentalObserver {
-    void onRentalValid(Rental rent); // Evenement quand emprunt Reussit
-    void onReturnRentalValid(Rental rent); // Evenement quand retout Reussit
-}
-
-==> src/mobility/Bike.java <==
-package mobility;
-
-public class Bike {
-/* VARIABLE */
-    private String id;
-    private boolean available;
-
-/* COSNTRUCTEUR */
-    public Bike (String id){
-        this.id = id;
-        this.available = true;
-    }
-/* METHODES */
-    public String getId(){return this.id;}
-    public boolean isAvailable(){return this.available;}
-    /* Rajout d'une methode qui servira a implemente les conditions supplementaires */
-    protected  boolean additionalCondition(){
-        return true;
-    }
-    public void setAvailable(boolean val){
-        this.available = val;
-    }
-    public final boolean canBeRented(){
-        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET repecte les conditionSuplementaires
-    }
-}
-
-==> src/mobility/Rental.java <==
-package mobility;
-import java.time.LocalDateTime;
-
-public class Rental {
-/* VARIABLES */	
-	private User user;
-	private Bike bike;
-	private LocalDateTime startTime;
-	private LocalDateTime returnTime;
-	
-/* CONSTRUCTEUR */
-	public Rental(User user, Bike bike, LocalDateTime startTime) {
-		this.user = user;
-		this.bike = bike;
-		this.startTime = startTime;
-		this.returnTime = null;
-	}
-	
-/* METHODES */	
-	public void finish(LocalDateTime returnTime) {
-		if(returnTime == null ||returnTime.isBefore(this.startTime)) {
-			throw new IllegalStateException("Return Time < Start Time !");
-		} else {
-			this.returnTime = returnTime;
-			System.out.println("Location finish !");
-			
-		}
-		
-	}
- 	public boolean isActive() {
-		return this.returnTime == null;
-	}
-
-	
-/* GETTERS */	
-	public User getUser() { return this.user; }
-	public Bike getBike() { return this.bike; }
-	public LocalDateTime getStartTime() { return this.startTime ; }
-	public LocalDateTime getReturnTime() { return this.returnTime ; }
-
-	
-}
-
-==> src/mobility/ElectricBike.java <==
-package mobility;
-
-public class ElectricBike extends Bike {
-/* VARIABLES */    
-    private int batteryLevel;
-
-/* CONSTRUCTEUR */
-    public ElectricBike(String id, int batteryLevel){
-        super(id);
-        if(batteryLevel < 0 || batteryLevel > 100){
-            throw new IllegalArgumentException();
-        }
-        else{
-            this.batteryLevel = batteryLevel;
-        }
-    }
-
-/* METHODES */
-    public int getBatteryLevel(){return this.batteryLevel;}
-/*  
-    On change les conditions supplementaires
-*/
-    @Override
-    protected  boolean additionalCondition(){
-        return this.batteryLevel >= 10;
-    }
-
-
-}
-
-==> src/mobility/test/FileEventLoggerTest.java <==
+==> src/mobility/test/ElectricBikeTest.java <==
 package mobility.test;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import static org.junit.jupiter.api.Assertions.*;
 
-import mobility.logging.EventLogger;
-import mobility.logging.FileEventLogger;
-
-public class FileEventLoggerTest{
-    @Test 
-    void writesInfo(@TempDir Path dir) throws IOException{
-        Path file = dir.resolve("test.log");
-        EventLogger logger = new FileEventLogger(file);
-        logger.logInfo("Rental accepted");
-        String content = Files.readString(file);
-        
-        assertTrue(content.contains("INFO"));
-        assertTrue(content.contains("Rental accepted"));
-    }
-
-    @Test 
-    void writesError(@TempDir Path dir) throws IOException{
-        Path file = dir.resolve("test.log");
-        EventLogger logger = new FileEventLogger(file);
-        logger.logError("Rental refused");
-        String content = Files.readString(file);
-        
-        assertTrue(content.contains("ERROR"));
-        assertTrue(content.contains("Rental refused"));
-    }
-}
-
-==> src/mobility/test/FileStationRepositoryTest.java <==
-package mobility.test;
-
-import static org.junit.jupiter.api.Assertions.*;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import mobility.Bike;
 import mobility.ElectricBike;
-import mobility.Station;
-import mobility.errors.PersistenceException;
-import mobility.repository.FileStationRepository;
-import mobility.repository.StationRepository;
 
-class FileStationRepositoryTest {
+import static org.junit.jupiter.api.Assertions.*;
 
+class ElectricBikeTest {
     @Test
-    void saveAndLoadScenarioWithMultipleStationsAndBikes(@TempDir Path tempDir) throws PersistenceException {
-        Path file = tempDir.resolve("stations.txt");
-        StationRepository repository = new FileStationRepository(file);
-
-        Station stationA = new Station("Campus Nord", 5);
-        stationA.addBike(new Bike("B-101"));
-        stationA.addBike(new ElectricBike("EB-201", 85));
-
-        Station stationB = new Station("Bibliotheque", 3);
-        stationB.addBike(new ElectricBike("EB-202", 40));
-
-        repository.save(List.of(stationA, stationB));
-        List<Station> loaded = repository.load();
-
-        assertEquals(2, loaded.size());
-
-        Station loadedA = loaded.get(0);
-        assertEquals("Campus Nord", loadedA.getName());
-        assertEquals(5, loadedA.getCapMax());
-        assertEquals(2, loadedA.getBikes().size());
-        assertEquals("B-101", loadedA.getBikes().get(0).getId());
-        assertFalse(loadedA.getBikes().get(0) instanceof ElectricBike);
-        assertEquals("EB-201", loadedA.getBikes().get(1).getId());
-        assertInstanceOf(ElectricBike.class, loadedA.getBikes().get(1));
-        assertEquals(85, ((ElectricBike) loadedA.getBikes().get(1)).getBatteryLevel());
-
-        Station loadedB = loaded.get(1);
-        assertEquals("Bibliotheque", loadedB.getName());
-        assertEquals(3, loadedB.getCapMax());
-        assertEquals(1, loadedB.getBikes().size());
-        assertEquals("EB-202", loadedB.getBikes().get(0).getId());
-        assertInstanceOf(ElectricBike.class, loadedB.getBikes().get(0));
-        assertEquals(40, ((ElectricBike) loadedB.getBikes().get(0)).getBatteryLevel());
+    void batteryAtThresholdAllowsRental() {
+        Bike bike1 = new ElectricBike("EB-201", 10);
+        assertTrue(bike1.canBeRented());
+    }
+    @Test
+    void batteryBelowThresholdDeniesRental() {
+        Bike bike2 = new ElectricBike("EB-202", 5);
+        assertFalse(bike2.canBeRented());
+    }
+    @Test
+    void batteryAboveThresholdAllowsRental() {
+        Bike bike3 = new ElectricBike("EB-203", 50);
+        assertTrue(bike3.canBeRented());
+    }
+    @Test
+    void batteryPositive(){
+        assertThrows(IllegalArgumentException.class,
+        () -> new ElectricBike("EB-NEG", -1));
+    }
+    @Test 
+    void batteryAboveMaxThrowsException(){
+        assertThrows(IllegalArgumentException.class,
+        () -> new ElectricBike("EB-NEG",101));
     }
 
-    @Test
-    void loadWhenFileDoesNotExistReturnsEmptyList(@TempDir Path tempDir) throws PersistenceException {
-        Path missingFile = tempDir.resolve("inexistant.txt");
-        StationRepository repository = new FileStationRepository(missingFile);
-
-        List<Station> loaded = repository.load();
-
-        assertNotNull(loaded);
-        assertTrue(loaded.isEmpty());
-    }
-
-    @Test
-    void loadInvalidFileThrowsPersistenceException(@TempDir Path tempDir) throws Exception {
-        Path invalidFile = tempDir.resolve("corrompu.txt");
-        Files.writeString(invalidFile, "#Campus Nord;1|B-101;Bike;-1|EB-201;ElectricBike;50");
-
-        StationRepository repository = new FileStationRepository(invalidFile);
-
-        assertThrows(PersistenceException.class, repository::load);
-    }
 }
 ==> src/mobility/test/BikeTest.java <==
 package mobility.test;
@@ -388,7 +824,7 @@ public class BikeTest {
 
 }
 
-==> src/mobility/test/InMemoryStationRepositoryTest.java <==
+==> src/mobility/test/StationSerializerTest.java <==
 package mobility.test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -399,76 +835,58 @@ import mobility.Bike;
 import mobility.ElectricBike;
 import mobility.Station;
 import mobility.errors.PersistenceException;
-import mobility.repository.InMemoryStationRepository;
-import mobility.repository.StationRepository;
+import mobility.repository.composant.StationSerializer;
 
-class InMemoryStationRepositoryTest {
+class StationSerializerTest {
 
     @Test
-    void saveAndLoadPreservesStationsAndBikes() throws PersistenceException {
-        StationRepository repo = new InMemoryStationRepository();
+    void roundTripPreservesStationsAndBikeTypes() throws PersistenceException {
+        StationSerializer serializer = new StationSerializer();
 
-        Station s1 = new Station("Universite Pau Nord", 10);
-        s1.addBike(new Bike("B-002"));
-        s1.addBike(new ElectricBike("B-001", 100));
+        Station s1 = new Station("Campus Nord", 5);
+        s1.addBike(new Bike("B-101"));
+        s1.addBike(new ElectricBike("EB-201", 80));
 
-        repo.save(List.of(s1));
-        List<Station> loaded = repo.load();
+        Station s2 = new Station("Bibliotheque", 2);
 
-        assertEquals(1, loaded.size());
-        assertEquals("Universite Pau Nord", loaded.get(0).getName());
-        assertEquals(2, loaded.get(0).getBikes().size());
-        assertInstanceOf(ElectricBike.class, loaded.get(0).getBikes().get(1));
-        assertEquals(100, ((ElectricBike) loaded.get(0).getBikes().get(1)).getBatteryLevel());
+        String serialized = serializer.serializer(List.of(s1, s2));
+        List<Station> loaded = serializer.deSerializer(serialized);
+
+        assertEquals(2, loaded.size());
+
+        Station loadedS1 = loaded.get(0);
+        assertEquals("Campus Nord", loadedS1.getName());
+        assertEquals(5, loadedS1.getCapMax());
+        assertEquals(2, loadedS1.getBikes().size());
+        assertEquals("B-101", loadedS1.getBikes().get(0).getId());
+        assertFalse(loadedS1.getBikes().get(0) instanceof ElectricBike);
+
+        assertEquals("EB-201", loadedS1.getBikes().get(1).getId());
+        assertInstanceOf(ElectricBike.class, loadedS1.getBikes().get(1));
+        assertEquals(80, ((ElectricBike) loadedS1.getBikes().get(1)).getBatteryLevel());
+
+        Station loadedS2 = loaded.get(1);
+        assertEquals("Bibliotheque", loadedS2.getName());
+        assertEquals(2, loadedS2.getCapMax());
+        assertTrue(loadedS2.getBikes().isEmpty());
     }
 
     @Test
-    void modifyingOriginalAfterSaveDoesNotMutateSnapshot() throws PersistenceException {
-        StationRepository repo = new InMemoryStationRepository();
+    void invalidDataOrCapacityThrowsPersistenceException() {
+        StationSerializer serializer = new StationSerializer();
 
-        Station s1 = new Station("Parc Verdun", 5);
-        s1.addBike(new Bike("B-004"));
-
-        repo.save(List.of(s1));
-        s1.addBike(new Bike("B-999")); // Modification après save
-
-        List<Station> loaded = repo.load();
-        assertEquals(1, loaded.get(0).getBikes().size());
-        assertEquals("B-004", loaded.get(0).getBikes().get(0).getId());
-    }
-
-    @Test
-    void loadBeforeSaveReturnsEmptyList() throws PersistenceException {
-        StationRepository repo = new InMemoryStationRepository();
-        assertTrue(repo.load().isEmpty());
-    }
-
-    @Test
-    void saveNullThrowsPersistenceException() {
-        StationRepository repo = new InMemoryStationRepository();
-        assertThrows(PersistenceException.class, () -> repo.save(null));
-    }
-
-    @Test
-    void secondSaveReplacesPreviousSnapshot() throws PersistenceException {
-        StationRepository repo = new InMemoryStationRepository();
-
-        Station s1 = new Station("Station 1", 2);
-        s1.addBike(new Bike("B-1"));
-        repo.save(List.of(s1));
-
-        Station s2 = new Station("Station 2", 4);
-        s2.addBike(new ElectricBike("EB-2", 75));
-        repo.save(List.of(s2));
-
-        List<Station> loaded = repo.load();
-        assertEquals(1, loaded.size());
-        assertEquals("Station 2", loaded.get(0).getName());
-        assertEquals(4, loaded.get(0).getCapMax());
-        assertEquals("EB-2", loaded.get(0).getBikes().get(0).getId());
-        assertEquals(75, ((ElectricBike) loaded.get(0).getBikes().get(0)).getBatteryLevel());
+        assertThrows(PersistenceException.class, () -> serializer.serializer(null));
+        assertThrows(PersistenceException.class, () -> serializer.deSerializer(null));
+        assertThrows(PersistenceException.class, () -> serializer.deSerializer("-Station;abc"));
+        assertThrows(
+                PersistenceException.class,
+                () -> serializer.deSerializer("-Station;1|B-1;Bike;-1|B-2;Bike;-1"));
+        assertThrows(
+                PersistenceException.class,
+                () -> serializer.deSerializer("-Station;3|EB-1;ElectricBike;150"));
     }
 }
+
 ==> src/mobility/test/MobilityServiceTest.java <==
 package mobility.test;
 import org.junit.jupiter.api.Test;
@@ -778,45 +1196,7 @@ public class MobilityServiceTest {
 
 }
 
-==> src/mobility/test/ElectricBikeTest.java <==
-package mobility.test;
-
-import org.junit.jupiter.api.Test;
-
-import mobility.Bike;
-import mobility.ElectricBike;
-
-import static org.junit.jupiter.api.Assertions.*;
-
-class ElectricBikeTest {
-    @Test
-    void batteryAtThresholdAllowsRental() {
-        Bike bike1 = new ElectricBike("EB-201", 10);
-        assertTrue(bike1.canBeRented());
-    }
-    @Test
-    void batteryBelowThresholdDeniesRental() {
-        Bike bike2 = new ElectricBike("EB-202", 5);
-        assertFalse(bike2.canBeRented());
-    }
-    @Test
-    void batteryAboveThresholdAllowsRental() {
-        Bike bike3 = new ElectricBike("EB-203", 50);
-        assertTrue(bike3.canBeRented());
-    }
-    @Test
-    void batteryPositive(){
-        assertThrows(IllegalArgumentException.class,
-        () -> new ElectricBike("EB-NEG", -1));
-    }
-    @Test 
-    void batteryAboveMaxThrowsException(){
-        assertThrows(IllegalArgumentException.class,
-        () -> new ElectricBike("EB-NEG",101));
-    }
-
-}
-==> src/mobility/test/StationSerializerTest.java <==
+==> src/mobility/test/InMemoryStationRepositoryTest.java <==
 package mobility.test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -827,552 +1207,252 @@ import mobility.Bike;
 import mobility.ElectricBike;
 import mobility.Station;
 import mobility.errors.PersistenceException;
-import mobility.repository.composant.StationSerializer;
+import mobility.repository.InMemoryStationRepository;
+import mobility.repository.StationRepository;
 
-class StationSerializerTest {
+class InMemoryStationRepositoryTest {
 
     @Test
-    void roundTripPreservesStationsAndBikeTypes() throws PersistenceException {
-        StationSerializer serializer = new StationSerializer();
+    void saveAndLoadPreservesStationsAndBikes() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
 
-        Station s1 = new Station("Campus Nord", 5);
-        s1.addBike(new Bike("B-101"));
-        s1.addBike(new ElectricBike("EB-201", 80));
+        Station s1 = new Station("Universite Pau Nord", 10);
+        s1.addBike(new Bike("B-002"));
+        s1.addBike(new ElectricBike("B-001", 100));
 
-        Station s2 = new Station("Bibliotheque", 2);
+        repo.save(List.of(s1));
+        List<Station> loaded = repo.load();
 
-        String serialized = serializer.serializer(List.of(s1, s2));
-        List<Station> loaded = serializer.deSerializer(serialized);
-
-        assertEquals(2, loaded.size());
-
-        Station loadedS1 = loaded.get(0);
-        assertEquals("Campus Nord", loadedS1.getName());
-        assertEquals(5, loadedS1.getCapMax());
-        assertEquals(2, loadedS1.getBikes().size());
-        assertEquals("B-101", loadedS1.getBikes().get(0).getId());
-        assertFalse(loadedS1.getBikes().get(0) instanceof ElectricBike);
-
-        assertEquals("EB-201", loadedS1.getBikes().get(1).getId());
-        assertInstanceOf(ElectricBike.class, loadedS1.getBikes().get(1));
-        assertEquals(80, ((ElectricBike) loadedS1.getBikes().get(1)).getBatteryLevel());
-
-        Station loadedS2 = loaded.get(1);
-        assertEquals("Bibliotheque", loadedS2.getName());
-        assertEquals(2, loadedS2.getCapMax());
-        assertTrue(loadedS2.getBikes().isEmpty());
+        assertEquals(1, loaded.size());
+        assertEquals("Universite Pau Nord", loaded.get(0).getName());
+        assertEquals(2, loaded.get(0).getBikes().size());
+        assertInstanceOf(ElectricBike.class, loaded.get(0).getBikes().get(1));
+        assertEquals(100, ((ElectricBike) loaded.get(0).getBikes().get(1)).getBatteryLevel());
     }
 
     @Test
-    void invalidDataOrCapacityThrowsPersistenceException() {
-        StationSerializer serializer = new StationSerializer();
+    void modifyingOriginalAfterSaveDoesNotMutateSnapshot() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
 
-        assertThrows(PersistenceException.class, () -> serializer.serializer(null));
-        assertThrows(PersistenceException.class, () -> serializer.deSerializer(null));
-        assertThrows(PersistenceException.class, () -> serializer.deSerializer("-Station;abc"));
-        assertThrows(
-                PersistenceException.class,
-                () -> serializer.deSerializer("-Station;1|B-1;Bike;-1|B-2;Bike;-1"));
-        assertThrows(
-                PersistenceException.class,
-                () -> serializer.deSerializer("-Station;3|EB-1;ElectricBike;150"));
-    }
-}
+        Station s1 = new Station("Parc Verdun", 5);
+        s1.addBike(new Bike("B-004"));
 
-==> src/mobility/User.java <==
-package mobility;
+        repo.save(List.of(s1));
+        s1.addBike(new Bike("B-999")); // Modification après save
 
-public class User {
-/* VARIABLES */    
-    private String id;
-    private String name;
-
-/* CONSTRUCTEUR */
-    public User(String id, String name){
-        this.id = id;
-        this.name = name;
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.get(0).getBikes().size());
+        assertEquals("B-004", loaded.get(0).getBikes().get(0).getId());
     }
 
-/* METHODES */
-    public String getId(){ return this.id; }
-    public String getName(){ return this.name; }
-    
+    @Test
+    void loadBeforeSaveReturnsEmptyList() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+        assertTrue(repo.load().isEmpty());
+    }
+
+    @Test
+    void saveNullThrowsPersistenceException() {
+        StationRepository repo = new InMemoryStationRepository();
+        assertThrows(PersistenceException.class, () -> repo.save(null));
+    }
+
+    @Test
+    void secondSaveReplacesPreviousSnapshot() throws PersistenceException {
+        StationRepository repo = new InMemoryStationRepository();
+
+        Station s1 = new Station("Station 1", 2);
+        s1.addBike(new Bike("B-1"));
+        repo.save(List.of(s1));
+
+        Station s2 = new Station("Station 2", 4);
+        s2.addBike(new ElectricBike("EB-2", 75));
+        repo.save(List.of(s2));
+
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.size());
+        assertEquals("Station 2", loaded.get(0).getName());
+        assertEquals(4, loaded.get(0).getCapMax());
+        assertEquals("EB-2", loaded.get(0).getBikes().get(0).getId());
+        assertEquals(75, ((ElectricBike) loaded.get(0).getBikes().get(0)).getBatteryLevel());
+    }
 }
+==> src/mobility/test/FileStationRepositoryTest.java <==
+package mobility.test;
 
-==> src/mobility/repository/FileStationRepository.java <==
-package mobility.repository;
-import mobility.Station;
-
-import java.util.ArrayList;
-import java.util.List;
-import mobility.errors.PersistenceException;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.io.IOException;
-
-import mobility.repository.composant.*;
-
-public class FileStationRepository implements StationRepository{
-/* VARIABLES */ 
-    private final Path path;
-    private final StationSerializer serializer;
-
-/* CONSTRUCTEUR */
-    public FileStationRepository(Path path){
-        if(path == null){
-            throw new IllegalArgumentException("Path ne doit pas être null");
-        }
-        this.path = path;
-        this.serializer = new StationSerializer();
-    }
-
-    @Override
-    public void save(List<Station> stations) throws PersistenceException{
-        String serialized = this.serializer.serializer(stations); // On appel la fonction qui va serializer la List
-        try{
-            /*
-                On ecrit dans le fichier qui a pour chemin path
-                Soit on le cree si il existe pas sinon on le remplace
-            */
-            Files.writeString(
-            this.path,
-            serialized,
-            StandardOpenOption.CREATE,
-            StandardOpenOption.TRUNCATE_EXISTING
-        );
-        } catch(IOException e){
-            throw new PersistenceException("Erreur lors de la sauvegarde dans le fichier : " + this.path, e);
-        }
-    }
-
-    @Override
-    public List<Station> load() throws PersistenceException{
-        /* Si le fichier exist pas On renvoi une list vide */
-        if (Files.notExists(this.path)){
-            return new ArrayList<>();
-        }
-        try{
-            /* On recupere le texte et on l envoi a notre methode  */
-            String texte = Files.readString(this.path);
-            return this.serializer.deSerializer(texte);
-        } catch(IOException e){
-            throw new PersistenceException("Erreur lors de la lecture du fichier : " + this.path, e);
-        }
-    }
-}
-
-==> src/mobility/repository/StationRepository.java <==
-package mobility.repository;
-import mobility.Station;
 import java.util.List;
-import mobility.errors.PersistenceException;
-
-public interface StationRepository {
-    void save(List<Station> stations) throws PersistenceException;
-    List<Station> load() throws PersistenceException;
-}
-==> src/mobility/repository/InMemoryStationRepository.java <==
-package mobility.repository;
-import java.util.ArrayList;
-import java.util.List;
-import mobility.Station;
-import mobility.errors.PersistenceException;
-import mobility.repository.composant.StationSerializer;
-
-public class InMemoryStationRepository implements StationRepository{
-/* VARIABLES */    
-    private final StationSerializer serializer;
-    private String saveInmemory;
-
-/* CONSTRUCTEUR */
-    public InMemoryStationRepository(){
-        this.serializer = new StationSerializer();
-        this.saveInmemory = null;
-    }
-
-/* METHODES */
-    @Override
-    public void save(List<Station> stations) throws PersistenceException{
-        this.saveInmemory = this.serializer.serializer(stations);
-    }
-
-    @Override
-    public List<Station> load() throws PersistenceException{
-        if (this.saveInmemory == null){
-            return new ArrayList<>();
-        }
-
-        return this.serializer.deSerializer(this.saveInmemory);
-    }
-
-}
-
-==> src/mobility/repository/composant/StationSerializer.java <==
-package mobility.repository.composant;
-
-import java.util.ArrayList;
-import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import mobility.Bike;
 import mobility.ElectricBike;
 import mobility.Station;
 import mobility.errors.PersistenceException;
+import mobility.repository.FileStationRepository;
+import mobility.repository.StationRepository;
 
-/*
-    FORMAT CONVERTION:
-    #nomStation;capaciteStation|idVelo;typeVelo;batterieVelo|idVelo;typeVelo;batterieVelo
-    MODIFICATION STATION : getCapMax | getBikes
+class FileStationRepositoryTest {
+
+    @Test
+    void saveAndLoadScenarioWithMultipleStationsAndBikes(@TempDir Path tempDir) throws PersistenceException {
+        Path file = tempDir.resolve("stations.txt");
+        StationRepository repository = new FileStationRepository(file);
+
+        Station stationA = new Station("Campus Nord", 5);
+        stationA.addBike(new Bike("B-101"));
+        stationA.addBike(new ElectricBike("EB-201", 85));
+
+        Station stationB = new Station("Bibliotheque", 3);
+        stationB.addBike(new ElectricBike("EB-202", 40));
+
+        repository.save(List.of(stationA, stationB));
+        List<Station> loaded = repository.load();
+
+        assertEquals(2, loaded.size());
+
+        Station loadedA = loaded.get(0);
+        assertEquals("Campus Nord", loadedA.getName());
+        assertEquals(5, loadedA.getCapMax());
+        assertEquals(2, loadedA.getBikes().size());
+        assertEquals("B-101", loadedA.getBikes().get(0).getId());
+        assertFalse(loadedA.getBikes().get(0) instanceof ElectricBike);
+        assertEquals("EB-201", loadedA.getBikes().get(1).getId());
+        assertInstanceOf(ElectricBike.class, loadedA.getBikes().get(1));
+        assertEquals(85, ((ElectricBike) loadedA.getBikes().get(1)).getBatteryLevel());
+
+        Station loadedB = loaded.get(1);
+        assertEquals("Bibliotheque", loadedB.getName());
+        assertEquals(3, loadedB.getCapMax());
+        assertEquals(1, loadedB.getBikes().size());
+        assertEquals("EB-202", loadedB.getBikes().get(0).getId());
+        assertInstanceOf(ElectricBike.class, loadedB.getBikes().get(0));
+        assertEquals(40, ((ElectricBike) loadedB.getBikes().get(0)).getBatteryLevel());
+    }
+
+    @Test
+    void loadWhenFileDoesNotExistReturnsEmptyList(@TempDir Path tempDir) throws PersistenceException {
+        Path missingFile = tempDir.resolve("inexistant.txt");
+        StationRepository repository = new FileStationRepository(missingFile);
+
+        List<Station> loaded = repository.load();
+
+        assertNotNull(loaded);
+        assertTrue(loaded.isEmpty());
+    }
+
+    @Test
+    void loadInvalidFileThrowsPersistenceException(@TempDir Path tempDir) throws Exception {
+        Path invalidFile = tempDir.resolve("corrompu.txt");
+        Files.writeString(invalidFile, "#Campus Nord;1|B-101;Bike;-1|EB-201;ElectricBike;50");
+
+        StationRepository repository = new FileStationRepository(invalidFile);
+
+        assertThrows(PersistenceException.class, repository::load);
+    }
+}
+==> src/mobility/test/FileEventLoggerTest.java <==
+package mobility.test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+
+import mobility.logging.EventLogger;
+import mobility.logging.FileEventLogger;
+
+public class FileEventLoggerTest{
+    @Test 
+    void writesInfo(@TempDir Path dir) throws IOException{
+        Path file = dir.resolve("test.log");
+        EventLogger logger = new FileEventLogger(file);
+        logger.logInfo("Rental accepted");
+        String content = Files.readString(file);
+        
+        assertTrue(content.contains("INFO"));
+        assertTrue(content.contains("Rental accepted"));
+    }
+
+    @Test 
+    void writesError(@TempDir Path dir) throws IOException{
+        Path file = dir.resolve("test.log");
+        EventLogger logger = new FileEventLogger(file);
+        logger.logError("Rental refused");
+        String content = Files.readString(file);
+        
+        assertTrue(content.contains("ERROR"));
+        assertTrue(content.contains("Rental refused"));
+    }
+}
+
+==> src/mobility/test/JdbcStationRepositoryTest.java <==
+package mobility.test;
+
+class JdbcStationRepositoryTest {
+
+}
+
+==> src/mobility/ElectricBike.java <==
+package mobility;
+
+public class ElectricBike extends Bike {
+/* VARIABLES */    
+    private int batteryLevel;
+
+/* CONSTRUCTEUR */
+    public ElectricBike(String id, int batteryLevel){
+        super(id);
+        if(batteryLevel < 0 || batteryLevel > 100){
+            throw new IllegalArgumentException();
+        }
+        else{
+            this.batteryLevel = batteryLevel;
+        }
+    }
+
+/* METHODES */
+    public int getBatteryLevel(){return this.batteryLevel;}
+/*  
+    On change les conditions supplementaires
 */
-public class StationSerializer {
-    public String serializer(List<Station> stations) throws PersistenceException{
-        if(stations == null){
-            throw new PersistenceException("Stations = null");
-        }
-        String message = "";
-        for(Station sta : stations){
-            message += "#" + sta.getName() + ";" + sta.getCapMax(); // nomStation;capaciteStation
-            for(Bike b : sta.getBikes()){
-                int niveauBatterie = -1;
-                String typeVelo = b.getClass().getSimpleName();
-                if(b instanceof ElectricBike){
-                    niveauBatterie = ((ElectricBike)b).getBatteryLevel(); // On recupere le niveau de batterie
-                }
-                message += "|" + b.getId() + ";" + typeVelo + ";" + niveauBatterie; 
-                // |idVelo;typeVelo;batterieVelo
-            }
-        }
-        return message;
+    @Override
+    protected  boolean additionalCondition(){
+        return this.batteryLevel >= 10;
     }
-    public List<Station> deSerializer(String message) throws PersistenceException{
-        if (message == null) {
-            throw new PersistenceException("Message = null");
-        }
-        if (message.isEmpty()) {
-            return new ArrayList<>();
-        }
-        List<Station> stations = new ArrayList<>();
-        /*
-            Decoupe en blocks . Chaque block represente 1 station
-        */
-        String[] blocks = message.split("#");
 
-        for (String block : blocks) {
-            if (block.isEmpty()) {
-                continue;
-            }
-            try {
-                /* Decoupe le block Stations */
-                String[] parts = block.split("\\|");
-                String[] stationFields = parts[0].split(";");
 
-                /* Verifie si les 2 champs de Station sont bien present*/
-                if (stationFields.length != 2) {
-                    throw new PersistenceException("Format de station invalide : " + parts[0]);
-                }
-
-                String nomStation = stationFields[0];
-                int capaciteStation = Integer.parseInt(stationFields[1]);
-                Station station = new Station(nomStation, capaciteStation); // Creation de la station
-
-                for (int i = 1; i < parts.length; i++) {
-                    /* Decoupe les en block Les velos */
-                    String[] bikeFields = parts[i].split(";");
-                    /* Verifie que les 3 champ sont bien present */
-                    if (bikeFields.length != 3) {
-                        throw new PersistenceException("Format de vélo invalide : " + parts[i]);
-                    }
-
-                    String idVelo = bikeFields[0];
-                    String typeVelo = bikeFields[1];
-                    int batterie = Integer.parseInt(bikeFields[2]);
-                    /* Creation du velo selon sont type  */
-                    Bike bike;
-                    if ("ElectricBike".equals(typeVelo)) {
-                        bike = new ElectricBike(idVelo, batterie);
-                    } else if ("Bike".equals(typeVelo)) {
-                        bike = new Bike(idVelo);
-                    } else {
-                        throw new PersistenceException("Type de vélo inconnu : " + typeVelo);
-                    }
-
-                    station.addBike(bike); // On l ajoute a la sation cree precedaments
-                }
-                stations.add(station); // Ajout de la station dans la List
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                throw new PersistenceException("Erreur lors de la désérialisation : " + block, e); 
-                // Recupere les erreur possible lords des conversion, etc
-            }
-        }
-        return stations;
-    }
 }
 
-
-
-==> src/mobility/MobilityService.java <==
+==> src/mobility/Bike.java <==
 package mobility;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
-import mobility.errors.RentalProcessingException;
-import mobility.errors.RentalRejectedException;
-import mobility.errors.StationFullException;
-import mobility.logging.*;
-import mobility.observer.RentalObserver;
-import mobility.strategy.*;
+public class Bike {
+/* VARIABLE */
+    private String id;
+    private boolean available;
 
-public class MobilityService{
-/* VARIABLES */
-    private List<Rental> listRental;
-    private final EventLogger logger;
-    private final List<RentalObserver> observers; // List pour stock les observateur
-
-/* CONSTRUCTEUR */
-    public MobilityService(EventLogger logger){
-        if(logger == null){
-            this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
-        } else{
-            this.logger = logger;
-        }
-        this.listRental = new ArrayList<>();
-        this.observers = new ArrayList<>();
-    }
-    public MobilityService(){
-        this.logger = new FileEventLogger(java.nio.file.Path.of("mobility.log"));
-        this.listRental = new ArrayList<>();
-        this.observers = new ArrayList<>();
+/* COSNTRUCTEUR */
+    public Bike (String id){
+        this.id = id;
+        this.available = true;
     }
 /* METHODES */
-    public  Rental rentBike(User user, Bike bike, Station station, LocalDateTime startTime){
-        Rental rent = null;
-        //Si paramettre = null alors erreur
-        if(user == null || bike == null || station == null || startTime == null){
-            try{
-                logger.logError("- Rental refused: Paramettre null");
-            } catch(java.io.IOException e){
-                System.err.println("Erreur de journalisation : " + e.getMessage());
-            }
-            throw new IllegalArgumentException("1 des paramettres de base est = null");
-        }
-        //Parcours de la liste des locations
-        for (Rental b : listRental) {
-            //Si 1 location actif avec notre Bike existe alors erreur
-            if(b.getBike().getId().equals(bike.getId()) && b.isActive()){
-                try{
-                    logger.logError("- Rental refused: Bike deja en LOcation");
-                } catch(java.io.IOException e){
-                    System.err.println("Erreur de journalisation : " + e.getMessage());
-                }
-                throw new RentalRejectedException("1 location est deja en cours avec se Bike", null);
-            }
-        }
-        if(bike.canBeRented()){
-            if(station.containsBike(bike)){
-                station.removeBike(bike);
-                bike.setAvailable(false);
-                rent = new Rental(user, bike, startTime);
-                /* CAS D'ERREUR TECHNIQUE */
-                if(!station.containsBike(bike) && !bike.isAvailable() && rent != null){
-                    try{
-                        logger.logInfo("- Rental accepted : " + bike.getId());
-                    } catch (java.io.IOException e){
-                        System.err.println("Erreur de journalisation : " + e.getMessage());
-                    }
-                    listRental.add(rent); //Ajout de la location dans la list
-                    notifyRentalSucces(rent);// Appel de la notification Rental Succes
-                    System.out.println(user.getName() + " rents " + bike.getId() + "at " + startTime);
-                } else {
-                    try{
-                        logger.logError("- Rental refused: Erreur technique");
-                    } catch(java.io.IOException e){
-                        System.err.println("Erreur de journalisation : " + e.getMessage());
-                    }
-                    throw new RentalProcessingException("Erreur technique dans rentBike !", null);
-                }
-                
-            } else{
-                try{
-                    logger.logError("- Rental refused: Station ne contient pas bike");
-                } catch(java.io.IOException e){
-                    System.err.println("Erreur de journalisation : " + e.getMessage());
-                }
-                throw new RentalRejectedException(" Bike does not belong to this station !", null);
-            }
-        } else{
-            try{
-                logger.logError("- Rental refused: Bike pas disponible");
-            } catch(java.io.IOException e){
-                System.err.println("Erreur de journalisation : " + e.getMessage());
-            }
-            throw new RentalRejectedException("Bike cannot be rented!", new Throwable("Battery < 10 or avaible = false"));
-        }
-        return rent;
-    }    
-    public void returnBike(Rental rent, Station station,  LocalDateTime returnTime){
-        //Verification des parametres
-        if(rent == null || station == null || returnTime == null){
-            try{
-                logger.logError("- Return refused: Paramettre null");
-            } catch(java.io.IOException e){
-                System.err.println("Erreur de journalisation : " + e.getMessage());
-            }
-            throw new IllegalArgumentException("1 des paramettres de base est = null");
-        }
-        if(rent.isActive()){
-            if(returnTime.isBefore(rent.getStartTime())){
-                try{
-                    logger.logError("- Return refused: returnTime < strartTime");
-                } catch(java.io.IOException e){
-                    System.err.println("Erreur de journalisation : " + e.getMessage());
-                }
-                throw new RentalRejectedException("returnTime < strartTime", null);
-            }
-            if(!station.isFull()){
-                Bike bike = rent.getBike();
-                User user = rent.getUser();
-                rent.finish(returnTime);
-                station.addBike(bike);
-                bike.setAvailable(true);
-                /* CAS D'ERREUR TECHNIQUE */
-                if(station.containsBike(bike) && bike.isAvailable() && !rent.isActive()){
-                    try{
-                        logger.logInfo("Return accepted: " + rent.getBike().getId());
-                    } catch(java.io.IOException e){
-                        System.err.println("Erreur de journalisation : " + e.getMessage());
-                    }
-                    notifyRentalReturned(rent); // notification de retour reussit
-                    System.out.println(user.getName() + " returns " + bike.getId() + " at " + station.getName() + " at " + returnTime);
-                } else {
-                    try{
-                        logger.logError("- Return refused: Erreur techique dans le returnBikes");
-                    } catch(java.io.IOException e){
-                        System.err.println("Erreur de journalisation : " + e.getMessage());
-                    }
-                    throw new RentalProcessingException("Erreur technique dans returnBike !", null);
-                }
-            } else{
-                try{
-                    logger.logError("- Return refused: Station Full");
-                } catch(java.io.IOException e){
-                    System.err.println("Erreur de journalisation : " + e.getMessage());
-                }
-                throw new StationFullException();
-            }
-        } else{
-            try{
-                logger.logError("- Return refused: Location non Actif");
-            } catch(java.io.IOException e){
-                System.err.println("Erreur de journalisation : " + e.getMessage());
-            }
-            throw new IllegalStateException(" Location not actif !");
-        }
+    public String getId(){return this.id;}
+    public boolean isAvailable(){return this.available;}
+    /* Rajout d'une methode qui servira a implemente les conditions supplementaires */
+    protected  boolean additionalCondition(){
+        return true;
     }
-    /* On a decide d'integre le calcul du prix de la location hors de returnBike pour evite de la surcharges */
-    public double costOfRentalFinish(Rental rent, RentalPricingStrategy strategy){
-        if (strategy == null) {
-            throw new IllegalArgumentException("Pricing strategy cannot be null");
-        }
-        return strategy.computePrice(rent);
+    public void setAvailable(boolean val){
+        this.available = val;
     }
-
-/* METHODES OBSERVATEUR */
-    public void addObserver(RentalObserver o){
-        if(o != null && !this.observers.contains(o)){
-            this.observers.add(o);
-        }
-    }
-    public void removeObserver(RentalObserver o){
-        this.observers.remove(o);
-    }
-    private void notifyRentalSucces(Rental rent){
-        for(RentalObserver o : this.observers){
-            try{
-                o.onRentalValid(rent);
-            } catch(Exception e){
-                System.err.println("Erreur dans un observateur (rent) : " + e.getMessage());
-            }
-        }
-    }
-    private void notifyRentalReturned(Rental rent){
-        for(RentalObserver o : this.observers){
-            try{
-                o.onReturnRentalValid(rent);
-            } catch(Exception e){
-                System.err.println("Erreur dans un observateur (return) :" + e.getMessage());
-            }
-        }
-    }
-}
-==> src/mobility/Station.java <==
-package mobility;
-import java.util.ArrayList;
-import java.util.List;
-
-public class Station {
-/* VARIABLES */     
-    private String nom;
-    private int capaciteMax;
-    private List<Bike> bikes;
-
-/* CONSTRUCTEUR */
-    public Station(String nom, int capaciteMax){
-        this.nom = nom;
-        this.capaciteMax = capaciteMax;
-        this.bikes = new ArrayList<>();
-    }
-
-/* METHODES */
-    public boolean isFull() {
-    	if(this.bikes.size() == this.capaciteMax) {
-    		return true;
-    	} else {
-    		return false;
-    	}
-    }
-    public void addBike(Bike bike) {
-    	if(this.isFull()) {
-    		throw new IllegalStateException("Station is full");
-    	} else {
-    		this.bikes.add(bike);
-    		System.out.println(bike.getId() + " initially at " + this.nom);
-    	}
-    }
-    public void removeBike(Bike bike) {
-    	if(this.bikes.remove(bike)) {
-    		System.out.println("Bike remove !");
-    	} else {
-    		System.out.println("Bike not found !");
-    	}
-    }
-    public boolean containsBike(Bike bike) {
-    	return this.bikes.contains(bike);
-    }
-/* GETTERS */    
-    public String getName(){ return this.nom;}
-    public int getCapMax(){ return this.capaciteMax; }
-    public List<Bike> getBikes(){ return List.copyOf(this.bikes); }
-}
-
-==> src/mobility/errors/RentalProcessingException.java <==
-package mobility.errors;
-
-public class RentalProcessingException 
-extends RuntimeException {
-    public RentalProcessingException(
-        String message, Throwable cause) {
-            super(message, cause);
-        }
-}
-
-==> src/mobility/errors/RentalRejectedException.java <==
-package mobility.errors;
-
-public class RentalRejectedException 
-extends IllegalStateException{
-    public RentalRejectedException(String message, Throwable cause) {
-        super(message, cause);
+    public final boolean canBeRented(){
+        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET repecte les conditionSuplementaires
     }
 }
 
@@ -1396,6 +1476,56 @@ extends RentalRejectedException {
     public StationFullException(){
         super("Station Full", null);
     }
+}
+
+==> src/mobility/errors/RentalProcessingException.java <==
+package mobility.errors;
+
+public class RentalProcessingException 
+extends RuntimeException {
+    public RentalProcessingException(
+        String message, Throwable cause) {
+            super(message, cause);
+        }
+}
+
+==> src/mobility/errors/RentalRejectedException.java <==
+package mobility.errors;
+
+public class RentalRejectedException 
+extends IllegalStateException{
+    public RentalRejectedException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+
+==> src/mobility/User.java <==
+package mobility;
+
+public class User {
+/* VARIABLES */    
+    private String id;
+    private String name;
+
+/* CONSTRUCTEUR */
+    public User(String id, String name){
+        this.id = id;
+        this.name = name;
+    }
+
+/* METHODES */
+    public String getId(){ return this.id; }
+    public String getName(){ return this.name; }
+    
+}
+
+==> src/mobility/logging/EventLogger.java <==
+package mobility.logging;
+import java.io.IOException;
+
+public interface EventLogger {
+    void logInfo(String message) throws IOException;
+    void logError(String message) throws IOException;
 }
 
 ==> src/mobility/logging/FileEventLogger.java <==
@@ -1440,113 +1570,4 @@ public class FileEventLogger implements EventLogger{
             StandardOpenOption.APPEND            
             );
     }
-}
-
-==> src/mobility/logging/EventLogger.java <==
-package mobility.logging;
-import java.io.IOException;
-
-public interface EventLogger {
-    void logInfo(String message) throws IOException;
-    void logError(String message) throws IOException;
-}
-
-==> src/Main.java <==
-import mobility.*;
-import mobility.errors.PersistenceException;
-import mobility.observer.RentalStatsObserver;
-import mobility.repository.FileStationRepository;
-import mobility.repository.StationRepository;
-import mobility.strategy.RentalPricingStrategy;
-import mobility.strategy.StrategyLocationForfait;
-import mobility.strategy.StrategyLocationMinute;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.util.List;
-
-public class Main {
-    public static void main(String[] args){
-        Path saveFile = Paths.get("stationsTp7.txt"); //Chemin vers notre fichier 
-        StationRepository repository = new FileStationRepository(saveFile); // Cretaion du repositoire de sauvegarde
-
-        MobilityService service = new MobilityService();
-        RentalStatsObserver statsObserver = new RentalStatsObserver();
-        service.addObserver(statsObserver);
-
-        List<Station> stations;
-        try{
-            if(Files.notExists(saveFile)){
-                System.out.println("==== SCENARIO CREE ====");
-                
-                Station stat1 = new Station("Universite Pau Nord", 10);
-                Bike eleBike1 = new ElectricBike("B-001", 100);
-                Bike bike1 = new Bike("B-002");
-
-                Station stat2 = new Station("Parc Verdun", 7);
-                Bike eleBike2 = new ElectricBike("B-003", 88);
-                Bike bike2 = new Bike("B-004");
-
-                stat1.addBike(bike1);
-                stat1.addBike(eleBike1);
-                stat2.addBike(bike2);
-                stat2.addBike(eleBike2);
-
-                stations = List.of(stat1, stat2);
-            } else{
-                System.out.println("==== SCENARIO CHARGE ====");
-                stations = repository.load(); // On recupere les stations
-            }
-        if (stations.size() >= 2 && !stations.get(0).getBikes().isEmpty()){
-            Station origine = stations.get(0);
-            Station destination = stations.get(1);
-            Bike veloEmprunte = origine.getBikes().get(0);
-            User alice = new User("U-001", "Alice");
-
-            LocalDateTime debut = LocalDateTime.of(2026, 12, 18, 9, 0);
-            LocalDateTime fin = debut.plusMinutes(25);
-
-            System.out.println("=== DEMO LOCATION ===");
-            Rental location = service.rentBike(alice, veloEmprunte, origine, debut);
-            service.returnBike(location, destination, fin);
-            
-            RentalPricingStrategy strategieMinute = new StrategyLocationMinute();
-            RentalPricingStrategy strategieForfait = new StrategyLocationForfait();
-
-            double coutMinute = service.costOfRentalFinish(location, strategieMinute);
-            double coutForfait = service.costOfRentalFinish(location, strategieForfait);
-
-            System.out.println("  - Cout (minute)  | Prix : " + coutMinute + " EUR");
-            System.out.println("  - Cout (forfait) | Prix : " + coutForfait + " EUR");
-            System.out.println("  - Stats observateur | Emprunts : " + statsObserver.getSuccesRental() + " | Retours : " + statsObserver.getSuccesReturn());
-        }
-        repository.save(stations);
-
-        List<Station> reloaded = repository.load();
-            System.out.println("\n==== ETAT RECHARGE DEPUIS " + saveFile.getFileName() + " ====");
-            System.out.println("Nombre de stations : " + reloaded.size());
-            for (Station s : reloaded) {
-                System.out.println(" - Station " + s.getName() + " (capacite max : " + s.getCapMax() + ")");
-                for (Bike b : s.getBikes()) {
-                    if (b instanceof ElectricBike eb) {
-                        System.out.println(
-                            "    * ElectricBike | ID : " + eb.getId()
-                                + " | Batterie : " + eb.getBatteryLevel() + "%"
-                        );
-                    } else {
-                        System.out.println("    * Bike | ID : " + b.getId());
-                    }
-                }
-            }
-        
-    } catch (PersistenceException e){
-        System.err.println("Erreur de persistance : " + e.getMessage());
-    }
-        
-
-    }
-        
-
 }
