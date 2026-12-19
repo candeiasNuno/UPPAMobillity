@@ -1,0 +1,21 @@
+PRAGMA foreign_key = ON; --ACTIVATION DES CLES ETRANGERES
+
+CREATE TABLE IF NOT EXISTS stations (
+    id INTEGER PRIMARY KEY AUTOMAINCREMENT, --CREATION DES ID AUTOMATIQUEMENTS
+    name TEXT NOT NULL UNIQUE, --NOM UNIQUE
+    cap_max INTEGER NOT NULL CHECK (cap_max > 0) --CAP MAX
+);
+
+CREATE TABLR IF NOT EXISTS bikes (
+    id TEXT PRIMARY KEY, --ID BIKE
+    stations_id INTEGER NOT NULL, --ID STATION
+    bikes_type TEXT NOT NULL CHECK (bike_type IN ('BIKE', 'ELECTRIC_BIKE')), --2 TYPE DISPO
+    battery_level INTEGER CHECK (
+        battery_level IS NULL OR (battery_level >=0 AND  battery_level <= 100)
+    ),
+    position_order INTEGER NOT NULL DEFAULT 0, --ON GARDE L ORDRE DES BIKES DANS LA STATIONS
+    FOREIGN KEY (station_id) REFERENCES stations(id) ON DELETE CASCADE --SI STATIONS SUPPRIME ALORS LES BIKES AUSSI
+);
+
+CREATE INDEX IF NOT EXISTS idx_bikes_station_order 
+    ON bikes(station_id, position_order); --PERMET DE RECUPERE LES BIKES PLUS RAPIDEMENTS 
