@@ -1740,6 +1740,70 @@ class JdbcStationRepositoryTest {
 
         assertThrows(PersistenceException.class, repo::load);
     }
+
+    @Test
+    void classicBikeWithBatteryThrowsPersistenceException(@TempDir Path tempDir) throws Exception {
+        String url = jdbcUrl(tempDir);
+        StationRepository repo = new JdbcStationRepository(url);
+        repo.load(); // Crée le schéma
+
+        try (Connection conn = DriverManager.getConnection(url);
+             Statement st = conn.createStatement()) {
+            st.execute("INSERT INTO stations (name, cap_max) VALUES ('Station Test', 5)");
+            st.execute("""
+                INSERT INTO bikes (id, station_id, bike_type, battery_level, position_order)
+                VALUES ('B-BAD', 1, 'BIKE', 50, 0)
+                """);
+        }
+
+        assertThrows(PersistenceException.class, repo::load);
+    }
+
+    @Test
+    void saveFailureRollsBackPreviousSnapshot(@TempDir Path tempDir) throws PersistenceException {
+        StationRepository repo = new JdbcStationRepository(jdbcUrl(tempDir));
+
+        // 1. Sauvegarde initiale valide
+        Station s1 = new Station("Campus Nord", 5);
+        s1.addBike(new Bike("B-100"));
+        repo.save(List.of(s1));
+
+        // 2. Tentative de sauvegarde invalide (même nom de station -> violation UNIQUE)
+        Station dup1 = new Station("Doublon", 5);
+        Station dup2 = new Station("Doublon", 3);
+
+        assertThrows(PersistenceException.class, () -> repo.save(List.of(dup1, dup2)));
+
+        // 3. Vérifie que le rollback a bien conservé l'état initial
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.size());
+        assertEquals("Campus Nord", loaded.get(0).getName());
+        assertEquals(1, loaded.get(0).getBikes().size());
+        assertEquals("B-100", loaded.get(0).getBikes().get(0).getId());
+    }
+
+    @Test
+    void duplicateBikeIdRollsBackPreviousSnapshot(@TempDir Path tempDir) throws PersistenceException {
+        StationRepository repo = new JdbcStationRepository(jdbcUrl(tempDir));
+
+        Station initiale = new Station("Gare", 4);
+        initiale.addBike(new ElectricBike("EB-1", 90));
+        repo.save(List.of(initiale));
+
+        // Même ID de vélo dans deux stations -> violation PRIMARY KEY sur bikes.id
+        Station sA = new Station("Station A", 5);
+        sA.addBike(new Bike("B-DUP"));
+        Station sB = new Station("Station B", 5);
+        sB.addBike(new Bike("B-DUP"));
+
+        assertThrows(PersistenceException.class, () -> repo.save(List.of(sA, sB)));
+
+        List<Station> loaded = repo.load();
+        assertEquals(1, loaded.size());
+        assertEquals("Gare", loaded.get(0).getName());
+        assertEquals(1, loaded.get(0).getBikes().size());
+        assertEquals("EB-1", loaded.get(0).getBikes().get(0).getId());
+    }
 }
 ==> src/mobility/ElectricBike.java <==
 package mobility;
