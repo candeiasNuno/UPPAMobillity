@@ -13,6 +13,7 @@ import mobility.repository.StationRepository;
 
 class InMemoryStationRepositoryTest {
 
+    //test que InMemoryStationRepository garde une station l'odre des velo , le type et le niveau de battery apres save/load
     @Test
     void saveAndLoadPreservesStationsAndBikes() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
@@ -31,6 +32,7 @@ class InMemoryStationRepositoryTest {
         assertEquals(100, ((ElectricBike) loaded.get(0).getBikes().get(1)).getBatteryLevel());
     }
 
+    //test si la modification apres save ne modifie les val conserver
     @Test
     void modifyingOriginalAfterSaveDoesNotMutateSnapshot() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
@@ -46,18 +48,21 @@ class InMemoryStationRepositoryTest {
         assertEquals("B-004", loaded.get(0).getBikes().get(0).getId());
     }
 
+    //test que repo renvoie une liste vide lorsqu'aucune donnée n'a etait sauvegardée
     @Test
     void loadBeforeSaveReturnsEmptyList() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
         assertTrue(repo.load().isEmpty());
     }
 
+    //test renvoie un exeption si la valeur sauvegarder vaut null
     @Test
     void saveNullThrowsPersistenceException() {
         StationRepository repo = new InMemoryStationRepository();
         assertThrows(PersistenceException.class, () -> repo.save(null));
     }
 
+    //test si un second save remplace les valeur précédente au lieu de le fusionner
     @Test
     void secondSaveReplacesPreviousSnapshot() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();

@@ -21,6 +21,6 @@ public class Bike {
         this.available = val;
     }
     public final boolean canBeRented(){
-        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET repecte les conditionSuplementaires
+        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET respecte les conditionSuplementaires
     }
 }

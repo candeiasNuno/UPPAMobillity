@@ -12,6 +12,7 @@ import mobility.repository.composant.StationSerializer;
 
 class StationSerializerTest {
 
+    //test que l'on garde station avec leur capacite et bike avec le niveau de battery pour les velo electrique 
     @Test
     void roundTripPreservesStationsAndBikeTypes() throws PersistenceException {
         StationSerializer serializer = new StationSerializer();
@@ -44,6 +45,7 @@ class StationSerializerTest {
         assertTrue(loadedS2.getBikes().isEmpty());
     }
 
+    //test si une exeption est lever sur des entre null
     @Test
     void invalidDataOrCapacityThrowsPersistenceException() {
         StationSerializer serializer = new StationSerializer();

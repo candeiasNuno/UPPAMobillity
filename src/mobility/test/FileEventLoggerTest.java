@@ -11,6 +11,10 @@ import mobility.logging.EventLogger;
 import mobility.logging.FileEventLogger;
 
 public class FileEventLoggerTest{
+
+
+ //test que le message et le niveau INFO sont bien écrits dans le fichier, lorsqu'une location est acceptée.
+ 
     @Test 
     void writesInfo(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");
@@ -22,6 +26,9 @@ public class FileEventLoggerTest{
         assertTrue(content.contains("Rental accepted"));
     }
 
+    
+    //test que le message et le niveau ERROR sont bien écrits dans le fichier, lorsqu'une location est refusée.
+ 
     @Test 
     void writesError(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");

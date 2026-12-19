@@ -7,6 +7,7 @@ import mobility.Bike;
 
 public class BikeTest {
 
+    //on test si un velo peut etre emprunter
     @Test 
     void bikeCanBeRented(){
         Bike bike1 = new Bike("B-201");

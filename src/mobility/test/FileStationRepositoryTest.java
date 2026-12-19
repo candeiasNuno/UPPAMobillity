@@ -16,6 +16,7 @@ import mobility.repository.StationRepository;
 
 class FileStationRepositoryTest {
 
+    //test la sauvegarde et le rechargement de plusieurs station avec des velo classique electrique et en preservant les types
     @Test
     void saveAndLoadScenarioWithMultipleStationsAndBikes(@TempDir Path tempDir) throws PersistenceException {
         Path file = tempDir.resolve("stations.txt");
@@ -52,6 +53,7 @@ class FileStationRepositoryTest {
         assertEquals(40, ((ElectricBike) loadedB.getBikes().get(0)).getBatteryLevel());
     }
 
+    //test que load n'echoue pas alors que le fichier de persistance n'existe pas encore
     @Test
     void loadWhenFileDoesNotExistReturnsEmptyList(@TempDir Path tempDir) throws PersistenceException {
         Path missingFile = tempDir.resolve("inexistant.txt");
@@ -63,6 +65,7 @@ class FileStationRepositoryTest {
         assertTrue(loaded.isEmpty());
     }
 
+    //test si load leve une exeption lorsqu'un fichier contient une ligne invalide
     @Test
     void loadInvalidFileThrowsPersistenceException(@TempDir Path tempDir) throws Exception {
         Path invalidFile = tempDir.resolve("corrompu.txt");

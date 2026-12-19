@@ -36,4 +36,6 @@ public class StrategyLocationMinute implements RentalPricingStrategy{
         long minutes = Duration.between(rent.getStartTime(), rent.getReturnTime()).toMinutes();
         return this.priceMinute * minutes;
     }
+
+
 }

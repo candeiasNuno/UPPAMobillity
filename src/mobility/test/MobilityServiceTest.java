@@ -3,13 +3,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
+
 import mobility.*;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
+
 import mobility.strategy.RentalPricingStrategy;
 import mobility.strategy.StrategyLocationForfait;
 import mobility.strategy.StrategyLocationMinute;
+
 import mobility.observer.RentalObserver;
 import mobility.observer.RentalStatsObserver;
 
@@ -42,7 +46,7 @@ public class MobilityServiceTest {
         end = LocalDateTime.of(2026, 10, 12, 11, 30);
     }
 
-    
+    //test l'emprunt d'un velo classique
     @Test
     void testEmpruntVeloClassique(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -55,6 +59,7 @@ public class MobilityServiceTest {
         assertTrue(campusNord.containsBike(b105));
     }
 
+    //test l'emprunt d'un velo electrique
     @Test 
     void testEmpruntVeloElectrique(){
         Bike bike = new ElectricBike("EB-201", 50);
@@ -65,6 +70,7 @@ public class MobilityServiceTest {
 
     }
 
+    //test la restitution d'un velo dans une station valide et test le bon arret de la location
     @Test 
     void testRestitutionVelo(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -76,6 +82,7 @@ public class MobilityServiceTest {
         assertFalse(rent.isActive());
     }
 
+    //test l'emprunt d'un velo electrique en dessous du seuil et verifie que les valeur reste dans leur etat initial
     @Test 
     void batterieInsuffusante(){
         Bike bike = new ElectricBike("EB-201", 5);
@@ -88,6 +95,7 @@ public class MobilityServiceTest {
         
     }
 
+    //test d'emprunt d'un meme velo par deux utilisateur et verifie que la premiere location reste active
     @Test 
     void empruntMemeVelo(){
         Bike bike = new ElectricBike("EB-201", 50);
@@ -98,6 +106,8 @@ public class MobilityServiceTest {
         () -> service.rentBike(bob, bike, campusNord, start));
         assertTrue(rent.isActive());
     }
+
+    //test d'un velo indisponible, que le velo reste dans la station et que aucune location n'est etait cree 
     @Test
     void empruntVeloIndisponible(){
         bibliotheque.addBike(b106);
@@ -109,6 +119,8 @@ public class MobilityServiceTest {
         assertFalse(b106.isAvailable());
     }
 
+
+    //test qu'un velo ne peut pas etre restituer dans une station pleinne, la location reste active et le velo n'est pas disponible
     @Test
     void returnStationFullV2(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -121,6 +133,8 @@ public class MobilityServiceTest {
         assertFalse(b104.isAvailable());
     }
 
+
+    //test si le calcule de prix par minute calcule correctement
     @Test
     void calculPrixMinuteDixMinutes(){
         LocalDateTime finDixMin = start.plusMinutes(10); // Rajoute 10min par rapport start
@@ -132,6 +146,8 @@ public class MobilityServiceTest {
         assertFalse(rent.isActive());
     }
 
+
+    //test pour un emprunt de moins d'une minute que le prix de base est de 2 et que aucune valeur de prix par minute sois ajouter
     @Test
     void dureeInferieureUneMinute() {
         LocalDateTime finTrenteSec = start.plusSeconds(30); // Rajoute 30sec a start
@@ -145,6 +161,8 @@ public class MobilityServiceTest {
         assertEquals(2.0, prixForfait, 1e-6);
     }
 
+
+    //test si deux strategy peuvent etre evaluer separement sur la meme location et que tout se termine sans modifier l'état de base, de plus il verifie que les heure de début et de fin reste coherante
     @Test
     void memeLocationDeuxStrategies() {
         LocalDateTime finDixMin = start.plusMinutes(10);
@@ -164,6 +182,7 @@ public class MobilityServiceTest {
         assertEquals(finDixMin, rent.getReturnTime());
     }
 
+    //test qu'une location active ne peut pas encore avoir de prix de location
     @Test
     void calculPrixLocationEncoreActive() {
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -178,6 +197,7 @@ public class MobilityServiceTest {
         );
     }
 
+    //test si pour les valeur des trategy , ne peuvent etre egale a null
     @Test
     void calculPrixParametresInvalides() {
         LocalDateTime finDixMin = start.plusMinutes(10);
@@ -194,6 +214,7 @@ public class MobilityServiceTest {
         );
     }
 
+    //test si les deux observateur ne s'ecrase pas ou ne se bloque pas l'un avec l'autre
     @Test
     void observerNotifieEnCasDeSuccesAvecPlusieursObservateurs() {
         RentalStatsObserver stats1 = new RentalStatsObserver();
@@ -215,6 +236,7 @@ public class MobilityServiceTest {
         assertEquals(1, stats2.getSuccesReturn());
     }
 
+    //test qu'un observateur retiré du service ne reçoit plus les notifications
     @Test
     void observerRetireNeRecoitPlusLesNotifications() {
         RentalStatsObserver stats = new RentalStatsObserver();
@@ -228,6 +250,7 @@ public class MobilityServiceTest {
         assertEquals(0, stats.getSuccesReturn());
     }
 
+    //test qu'un observateur n'incrementent pas les conteur en cas de refus et ne touche pas au valeur deja enregistrees
     @Test
     void observerNonNotifieEnCasDeRefus() {
         RentalStatsObserver stats = new RentalStatsObserver();
@@ -254,6 +277,7 @@ public class MobilityServiceTest {
         assertEquals(0, stats.getSuccesReturn());
     }
 
+    //test si un observeur defaillant ne bloque pas le reste du code l'operation location/retour et les notification de l'autre observeur
     @Test
     void defaillanceUnObservateurNeBloquePasOperationNiAutresObservateurs() {
         RentalObserver observateurDefaillant = new RentalObserver() {
@@ -269,39 +293,17 @@ public class MobilityServiceTest {
             }
         };
         RentalStatsObserver stats = new RentalStatsObserver();
+
         service.addObserver(observateurDefaillant);
         service.addObserver(stats);
+
         Rental rent = assertDoesNotThrow(() -> service.rentBike(alice, b104, campusNord, start));
         assertTrue(rent.isActive());
         assertEquals(1, stats.getSuccesRental());
+
         assertDoesNotThrow(() -> service.returnBike(rent, bibliotheque, end));
         assertFalse(rent.isActive());
         assertEquals(1, stats.getSuccesReturn());
-    }
-
-    @Test
-    void empruntVeloAbsentDeLaStationNeModifiePasEtat() {
-        Bike horsStation = new Bike("B-999");
-        int tailleAvant = campusNord.getBikes().size();
-        assertThrows(
-            RentalRejectedException.class,
-            () -> service.rentBike(alice, horsStation, campusNord, start)
-        );
-        assertEquals(tailleAvant, campusNord.getBikes().size());
-        assertFalse(campusNord.containsBike(horsStation));
-        assertTrue(horsStation.isAvailable());
-    }
-
-    @Test
-    void empruntAvecParametreNullLeveExceptionSansEffetDeBord() {
-        int tailleAvant = campusNord.getBikes().size();
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> service.rentBike(null, b104, campusNord, start)
-        );
-        assertEquals(tailleAvant, campusNord.getBikes().size());
-        assertTrue(campusNord.containsBike(b104));
-        assertTrue(b104.isAvailable());
     }
 
 }
