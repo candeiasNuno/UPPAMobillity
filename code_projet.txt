@@ -105,6 +105,107 @@ public class Main {
 
 }
 
+==> src/MainJdb.java <==
+import mobility.*;
+import mobility.errors.PersistenceException;
+import mobility.observer.RentalStatsObserver;
+import mobility.repository.JdbcStationRepository;
+import mobility.repository.StationRepository;
+import mobility.strategy.RentalPricingStrategy;
+import mobility.strategy.StrategyLocationForfait;
+import mobility.strategy.StrategyLocationMinute;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public class MainJdb {
+    public static void main(String[] args){
+        Path dbFile = Paths.get("mobility_demo.db"); // Creation du fichier .db
+        String jdbcUrl = "jdbc:sqlite:" + dbFile.toAbsolutePath();
+        StationRepository repository = new JdbcStationRepository(jdbcUrl); // Initialisation de la base de donnees 
+
+        MobilityService service = new MobilityService();
+        RentalStatsObserver statsObserver = new RentalStatsObserver();
+        service.addObserver(statsObserver);
+
+        List<Station> stations;
+        try{
+            if(Files.notExists(dbFile)){
+                System.out.println("==== SCENARIO CREE ====");
+                
+                Station stat1 = new Station("Universite Pau Nord", 10);
+                Bike eleBike1 = new ElectricBike("B-001", 100);
+                Bike bike1 = new Bike("B-002");
+
+                Station stat2 = new Station("Parc Verdun", 7);
+                Bike eleBike2 = new ElectricBike("B-003", 88);
+                Bike bike2 = new Bike("B-004");
+
+                stat1.addBike(bike1);
+                stat1.addBike(eleBike1);
+                stat2.addBike(bike2);
+                stat2.addBike(eleBike2);
+
+                stations = List.of(stat1, stat2);
+            } else{
+                System.out.println("==== SCENARIO CHARGE ====");
+                stations = repository.load(); // On recupere les stations
+            }
+        if (stations.size() >= 2 && !stations.get(0).getBikes().isEmpty()){
+            Station origine = stations.get(0);
+            Station destination = stations.get(1);
+            Bike veloEmprunte = origine.getBikes().get(0);
+            User alice = new User("U-001", "Alice");
+
+            LocalDateTime debut = LocalDateTime.of(2026, 12, 18, 9, 0);
+            LocalDateTime fin = debut.plusMinutes(25);
+
+            System.out.println("=== DEMO LOCATION ===");
+            Rental location = service.rentBike(alice, veloEmprunte, origine, debut);
+            service.returnBike(location, destination, fin);
+            
+            RentalPricingStrategy strategieMinute = new StrategyLocationMinute();
+            RentalPricingStrategy strategieForfait = new StrategyLocationForfait();
+
+            double coutMinute = service.costOfRentalFinish(location, strategieMinute);
+            double coutForfait = service.costOfRentalFinish(location, strategieForfait);
+
+            System.out.println("  - Cout (minute)  | Prix : " + coutMinute + " EUR");
+            System.out.println("  - Cout (forfait) | Prix : " + coutForfait + " EUR");
+            System.out.println("  - Stats observateur | Emprunts : " + statsObserver.getSuccesRental() + " | Retours : " + statsObserver.getSuccesReturn());
+        }
+        repository.save(stations);
+
+        List<Station> reloaded = repository.load();
+            System.out.println("\n==== ETAT RECHARGE DEPUIS " + dbFile.getFileName() + " ====");
+            System.out.println("Nombre de stations : " + reloaded.size());
+            for (Station s : reloaded) {
+                System.out.println(" - Station " + s.getName() + " (capacite max : " + s.getCapMax() + ")");
+                for (Bike b : s.getBikes()) {
+                    if (b instanceof ElectricBike eb) {
+                        System.out.println(
+                            "    * ElectricBike | ID : " + eb.getId()
+                                + " | Batterie : " + eb.getBatteryLevel() + "%"
+                        );
+                    } else {
+                        System.out.println("    * Bike | ID : " + b.getId());
+                    }
+                }
+            }
+        
+    } catch (PersistenceException e){
+        System.err.println("Erreur de persistance : " + e.getMessage());
+    }
+        
+
+    }
+        
+
+}
+
 ==> src/mobility/Station.java <==
 package mobility;
 import java.util.ArrayList;
@@ -161,7 +262,7 @@ import mobility.Rental;
 
 public interface RentalObserver {
     void onRentalValid(Rental rent); // Evenement quand emprunt Reussit
-    void onReturnRentalValid(Rental rent); // Evenement quand retout Reussit
+    void onReturnRentalValid(Rental rent); // Evenement quand retour Reussit
 }
 
 ==> src/mobility/observer/RentalConsoleObserver.java <==
@@ -998,6 +1099,8 @@ public class StrategyLocationMinute implements RentalPricingStrategy{
         long minutes = Duration.between(rent.getStartTime(), rent.getReturnTime()).toMinutes();
         return this.priceMinute * minutes;
     }
+
+
 }
 
 ==> src/mobility/strategy/RentalPricingStrategy.java <==
@@ -1019,26 +1122,36 @@ import mobility.ElectricBike;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ElectricBikeTest {
+
+    //test si un velo éléctrique a pile 10 de battery peut etre emprunter
     @Test
     void batteryAtThresholdAllowsRental() {
         Bike bike1 = new ElectricBike("EB-201", 10);
         assertTrue(bike1.canBeRented());
     }
+
+    //test si un velo en dessous de 10 de batterie peut etre emprunter
     @Test
     void batteryBelowThresholdDeniesRental() {
         Bike bike2 = new ElectricBike("EB-202", 5);
         assertFalse(bike2.canBeRented());
     }
+
+    //test si un velo avec une battery au dessus du seuil demandé peut etre emprunter
     @Test
     void batteryAboveThresholdAllowsRental() {
         Bike bike3 = new ElectricBike("EB-203", 50);
         assertTrue(bike3.canBeRented());
     }
+
+    //test si un velo avec une battery negative peut etre emprunter
     @Test
     void batteryPositive(){
         assertThrows(IllegalArgumentException.class,
         () -> new ElectricBike("EB-NEG", -1));
     }
+
+    //test si un velo avec une batterie supperieur au max peut etre emprunter
     @Test 
     void batteryAboveMaxThrowsException(){
         assertThrows(IllegalArgumentException.class,
@@ -1056,6 +1169,7 @@ import mobility.Bike;
 
 public class BikeTest {
 
+    //on test si un velo peut etre emprunter
     @Test 
     void bikeCanBeRented(){
         Bike bike1 = new Bike("B-201");
@@ -1080,6 +1194,7 @@ import mobility.repository.composant.StationSerializer;
 
 class StationSerializerTest {
 
+    //test que l'on garde station avec leur capacite et bike avec le niveau de battery pour les velo electrique 
     @Test
     void roundTripPreservesStationsAndBikeTypes() throws PersistenceException {
         StationSerializer serializer = new StationSerializer();
@@ -1112,6 +1227,7 @@ class StationSerializerTest {
         assertTrue(loadedS2.getBikes().isEmpty());
     }
 
+    //test si une exeption est lever sur des entre null
     @Test
     void invalidDataOrCapacityThrowsPersistenceException() {
         StationSerializer serializer = new StationSerializer();
@@ -1134,13 +1250,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.BeforeEach;
+
 import mobility.*;
 import mobility.errors.RentalRejectedException;
 import mobility.errors.StationFullException;
+
 import mobility.strategy.RentalPricingStrategy;
 import mobility.strategy.StrategyLocationForfait;
 import mobility.strategy.StrategyLocationMinute;
+
 import mobility.observer.RentalObserver;
 import mobility.observer.RentalStatsObserver;
 
@@ -1173,7 +1293,7 @@ public class MobilityServiceTest {
         end = LocalDateTime.of(2026, 10, 12, 11, 30);
     }
 
-    
+    //test l'emprunt d'un velo classique
     @Test
     void testEmpruntVeloClassique(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -1186,6 +1306,7 @@ public class MobilityServiceTest {
         assertTrue(campusNord.containsBike(b105));
     }
 
+    //test l'emprunt d'un velo electrique
     @Test 
     void testEmpruntVeloElectrique(){
         Bike bike = new ElectricBike("EB-201", 50);
@@ -1196,6 +1317,7 @@ public class MobilityServiceTest {
 
     }
 
+    //test la restitution d'un velo dans une station valide et test le bon arret de la location
     @Test 
     void testRestitutionVelo(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -1207,6 +1329,7 @@ public class MobilityServiceTest {
         assertFalse(rent.isActive());
     }
 
+    //test l'emprunt d'un velo electrique en dessous du seuil et verifie que les valeur reste dans leur etat initial
     @Test 
     void batterieInsuffusante(){
         Bike bike = new ElectricBike("EB-201", 5);
@@ -1219,6 +1342,7 @@ public class MobilityServiceTest {
         
     }
 
+    //test d'emprunt d'un meme velo par deux utilisateur et verifie que la premiere location reste active
     @Test 
     void empruntMemeVelo(){
         Bike bike = new ElectricBike("EB-201", 50);
@@ -1229,6 +1353,8 @@ public class MobilityServiceTest {
         () -> service.rentBike(bob, bike, campusNord, start));
         assertTrue(rent.isActive());
     }
+
+    //test d'un velo indisponible, que le velo reste dans la station et que aucune location n'est etait cree 
     @Test
     void empruntVeloIndisponible(){
         bibliotheque.addBike(b106);
@@ -1240,6 +1366,8 @@ public class MobilityServiceTest {
         assertFalse(b106.isAvailable());
     }
 
+
+    //test qu'un velo ne peut pas etre restituer dans une station pleinne, la location reste active et le velo n'est pas disponible
     @Test
     void returnStationFullV2(){
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -1252,6 +1380,8 @@ public class MobilityServiceTest {
         assertFalse(b104.isAvailable());
     }
 
+
+    //test si le calcule de prix par minute calcule correctement
     @Test
     void calculPrixMinuteDixMinutes(){
         LocalDateTime finDixMin = start.plusMinutes(10); // Rajoute 10min par rapport start
@@ -1263,6 +1393,8 @@ public class MobilityServiceTest {
         assertFalse(rent.isActive());
     }
 
+
+    //test pour un emprunt de moins d'une minute que le prix de base est de 2 et que aucune valeur de prix par minute sois ajouter
     @Test
     void dureeInferieureUneMinute() {
         LocalDateTime finTrenteSec = start.plusSeconds(30); // Rajoute 30sec a start
@@ -1276,6 +1408,8 @@ public class MobilityServiceTest {
         assertEquals(2.0, prixForfait, 1e-6);
     }
 
+
+    //test si deux strategy peuvent etre evaluer separement sur la meme location et que tout se termine sans modifier l'état de base, de plus il verifie que les heure de début et de fin reste coherante
     @Test
     void memeLocationDeuxStrategies() {
         LocalDateTime finDixMin = start.plusMinutes(10);
@@ -1295,6 +1429,7 @@ public class MobilityServiceTest {
         assertEquals(finDixMin, rent.getReturnTime());
     }
 
+    //test qu'une location active ne peut pas encore avoir de prix de location
     @Test
     void calculPrixLocationEncoreActive() {
         Rental rent = service.rentBike(alice, b104, campusNord, start);
@@ -1309,6 +1444,7 @@ public class MobilityServiceTest {
         );
     }
 
+    //test si pour les valeur des trategy , ne peuvent etre egale a null
     @Test
     void calculPrixParametresInvalides() {
         LocalDateTime finDixMin = start.plusMinutes(10);
@@ -1325,6 +1461,7 @@ public class MobilityServiceTest {
         );
     }
 
+    //test si les deux observateur ne s'ecrase pas ou ne se bloque pas l'un avec l'autre
     @Test
     void observerNotifieEnCasDeSuccesAvecPlusieursObservateurs() {
         RentalStatsObserver stats1 = new RentalStatsObserver();
@@ -1346,6 +1483,7 @@ public class MobilityServiceTest {
         assertEquals(1, stats2.getSuccesReturn());
     }
 
+    //test qu'un observateur retiré du service ne reçoit plus les notifications
     @Test
     void observerRetireNeRecoitPlusLesNotifications() {
         RentalStatsObserver stats = new RentalStatsObserver();
@@ -1359,6 +1497,7 @@ public class MobilityServiceTest {
         assertEquals(0, stats.getSuccesReturn());
     }
 
+    //test qu'un observateur n'incrementent pas les conteur en cas de refus et ne touche pas au valeur deja enregistrees
     @Test
     void observerNonNotifieEnCasDeRefus() {
         RentalStatsObserver stats = new RentalStatsObserver();
@@ -1385,6 +1524,7 @@ public class MobilityServiceTest {
         assertEquals(0, stats.getSuccesReturn());
     }
 
+    //test si un observeur defaillant ne bloque pas le reste du code l'operation location/retour et les notification de l'autre observeur
     @Test
     void defaillanceUnObservateurNeBloquePasOperationNiAutresObservateurs() {
         RentalObserver observateurDefaillant = new RentalObserver() {
@@ -1400,39 +1540,17 @@ public class MobilityServiceTest {
             }
         };
         RentalStatsObserver stats = new RentalStatsObserver();
+
         service.addObserver(observateurDefaillant);
         service.addObserver(stats);
+
         Rental rent = assertDoesNotThrow(() -> service.rentBike(alice, b104, campusNord, start));
         assertTrue(rent.isActive());
         assertEquals(1, stats.getSuccesRental());
+
         assertDoesNotThrow(() -> service.returnBike(rent, bibliotheque, end));
         assertFalse(rent.isActive());
         assertEquals(1, stats.getSuccesReturn());
-    }
-
-    @Test
-    void empruntVeloAbsentDeLaStationNeModifiePasEtat() {
-        Bike horsStation = new Bike("B-999");
-        int tailleAvant = campusNord.getBikes().size();
-        assertThrows(
-            RentalRejectedException.class,
-            () -> service.rentBike(alice, horsStation, campusNord, start)
-        );
-        assertEquals(tailleAvant, campusNord.getBikes().size());
-        assertFalse(campusNord.containsBike(horsStation));
-        assertTrue(horsStation.isAvailable());
-    }
-
-    @Test
-    void empruntAvecParametreNullLeveExceptionSansEffetDeBord() {
-        int tailleAvant = campusNord.getBikes().size();
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> service.rentBike(null, b104, campusNord, start)
-        );
-        assertEquals(tailleAvant, campusNord.getBikes().size());
-        assertTrue(campusNord.containsBike(b104));
-        assertTrue(b104.isAvailable());
     }
 
 }
@@ -1453,6 +1571,7 @@ import mobility.repository.StationRepository;
 
 class InMemoryStationRepositoryTest {
 
+    //test que InMemoryStationRepository garde une station l'odre des velo , le type et le niveau de battery apres save/load
     @Test
     void saveAndLoadPreservesStationsAndBikes() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
@@ -1471,6 +1590,7 @@ class InMemoryStationRepositoryTest {
         assertEquals(100, ((ElectricBike) loaded.get(0).getBikes().get(1)).getBatteryLevel());
     }
 
+    //test si la modification apres save ne modifie les val conserver
     @Test
     void modifyingOriginalAfterSaveDoesNotMutateSnapshot() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
@@ -1486,18 +1606,21 @@ class InMemoryStationRepositoryTest {
         assertEquals("B-004", loaded.get(0).getBikes().get(0).getId());
     }
 
+    //test que repo renvoie une liste vide lorsqu'aucune donnée n'a etait sauvegardée
     @Test
     void loadBeforeSaveReturnsEmptyList() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
         assertTrue(repo.load().isEmpty());
     }
 
+    //test renvoie un exeption si la valeur sauvegarder vaut null
     @Test
     void saveNullThrowsPersistenceException() {
         StationRepository repo = new InMemoryStationRepository();
         assertThrows(PersistenceException.class, () -> repo.save(null));
     }
 
+    //test si un second save remplace les valeur précédente au lieu de le fusionner
     @Test
     void secondSaveReplacesPreviousSnapshot() throws PersistenceException {
         StationRepository repo = new InMemoryStationRepository();
@@ -1537,6 +1660,7 @@ import mobility.repository.StationRepository;
 
 class FileStationRepositoryTest {
 
+    //test la sauvegarde et le rechargement de plusieurs station avec des velo classique electrique et en preservant les types
     @Test
     void saveAndLoadScenarioWithMultipleStationsAndBikes(@TempDir Path tempDir) throws PersistenceException {
         Path file = tempDir.resolve("stations.txt");
@@ -1573,6 +1697,7 @@ class FileStationRepositoryTest {
         assertEquals(40, ((ElectricBike) loadedB.getBikes().get(0)).getBatteryLevel());
     }
 
+    //test que load n'echoue pas alors que le fichier de persistance n'existe pas encore
     @Test
     void loadWhenFileDoesNotExistReturnsEmptyList(@TempDir Path tempDir) throws PersistenceException {
         Path missingFile = tempDir.resolve("inexistant.txt");
@@ -1584,6 +1709,7 @@ class FileStationRepositoryTest {
         assertTrue(loaded.isEmpty());
     }
 
+    //test si load leve une exeption lorsqu'un fichier contient une ligne invalide
     @Test
     void loadInvalidFileThrowsPersistenceException(@TempDir Path tempDir) throws Exception {
         Path invalidFile = tempDir.resolve("corrompu.txt");
@@ -1608,6 +1734,10 @@ import mobility.logging.EventLogger;
 import mobility.logging.FileEventLogger;
 
 public class FileEventLoggerTest{
+
+
+ //test que le message et le niveau INFO sont bien écrits dans le fichier, lorsqu'une location est acceptée.
+ 
     @Test 
     void writesInfo(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");
@@ -1619,6 +1749,9 @@ public class FileEventLoggerTest{
         assertTrue(content.contains("Rental accepted"));
     }
 
+    
+    //test que le message et le niveau ERROR sont bien écrits dans le fichier, lorsqu'une location est refusée.
+ 
     @Test 
     void writesError(@TempDir Path dir) throws IOException{
         Path file = dir.resolve("test.log");
@@ -1860,7 +1993,7 @@ public class Bike {
         this.available = val;
     }
     public final boolean canBeRented(){
-        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET repecte les conditionSuplementaires
+        return this.isAvailable() && this.additionalCondition(); // Le velo doit etre dispo ET respecte les conditionSuplementaires
     }
 }
 

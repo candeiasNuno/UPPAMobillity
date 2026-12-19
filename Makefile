@@ -41,5 +41,8 @@ test-jdbc: compile
 run: compile
 	$(JAVA) -cp "$(BIN_DIR):$(SQLITE_JAR)" Main
 
+run-jdbc: compile
+	$(JAVA) --enable-native-access=ALL-UNNAMED -cp "$(BIN_DIR):$(SQLITE_JAR)" MainJdb
+
 clean:
 	rm -rf $(BIN_DIR)
