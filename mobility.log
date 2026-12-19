@@ -167,3 +167,33 @@
 [2026-12-18 11:28:03] INFO Return accepted: B-001
 [2026-12-18 11:34:02] INFO - Rental accepted : B-002
 [2026-12-18 11:34:02] INFO Return accepted: B-002
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] INFO Return accepted: B-104
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] INFO Return accepted: B-104
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] ERROR - Return refused: Station Full
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] INFO Return accepted: B-104
+[2026-12-19 03:36:46] ERROR - Rental refused: Bike pas disponible
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] ERROR - Rental refused: Paramettre null
+[2026-12-19 03:36:46] INFO - Rental accepted : B-104
+[2026-12-19 03:36:46] INFO Return accepted: B-104
+[2026-12-19 03:36:47] INFO - Rental accepted : EB-201
+[2026-12-19 03:36:47] INFO - Rental accepted : B-104
+[2026-12-19 03:36:47] INFO Return accepted: B-104
+[2026-12-19 03:36:47] ERROR - Rental refused: Bike pas disponible
+[2026-12-19 03:36:47] INFO - Rental accepted : B-104
+[2026-12-19 03:36:47] INFO Return accepted: B-104
+[2026-12-19 03:36:47] ERROR - Rental refused: Bike pas disponible
+[2026-12-19 03:36:47] INFO - Rental accepted : B-104
+[2026-12-19 03:36:47] ERROR - Return refused: Station Full
+[2026-12-19 03:36:47] ERROR - Rental refused: Station ne contient pas bike
+[2026-12-19 03:36:47] INFO - Rental accepted : B-104
+[2026-12-19 03:36:47] INFO Return accepted: B-104
+[2026-12-19 03:36:47] INFO - Rental accepted : EB-201
+[2026-12-19 03:36:47] ERROR - Rental refused: Bike deja en LOcation
+[2026-12-19 03:36:47] INFO - Rental accepted : B-104
+[2026-12-19 03:36:47] INFO Return accepted: B-104

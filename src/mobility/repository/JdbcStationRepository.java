@@ -147,7 +147,7 @@ public class JdbcStationRepository  implements StationRepository{
         /*
             Connection conn = DriverManager.getConnection(jdbcUrl) PERMET D OUVRIR LA SESSION SQLITE
         */
-        try(Connection conn = DriverManager.getConnection(jdbcUrl)){
+        try(Connection conn = openConnection()){
             this.initSchema(conn); // On appel init pour s assure que les tables soit bien cree
             conn.setAutoCommit(false); // Desactive l auto commit pour que l on le fasse manuellement
             try{
@@ -171,7 +171,7 @@ public class JdbcStationRepository  implements StationRepository{
             }catch(SQLException | RuntimeException e){
                 try{
                     conn.rollback();
-                } catch(SQLExeception rollbackEx){
+                } catch(SQLException rollbackEx){
                     e.addSuppressed(rollbackEx);
                 }
                 throw new PersistenceException("Erreur lors de la sauvegarde JDBC", e);
@@ -186,7 +186,7 @@ public class JdbcStationRepository  implements StationRepository{
     public List<Station> load() throws PersistenceException {
         Map<Integer, Station> stationById = new LinkedHashMap<>(); //Dictionnaire id/stations
 
-        try (Connection conn = DriverManager.getConnection(jdbcUrl)) {
+        try (Connection conn = openConnection()) {
             initSchema(conn);
 
             String stationSql = "SELECT id, name, cap_max FROM stations ORDER BY id ASC"; // Preparation de la requete
@@ -234,5 +234,13 @@ public class JdbcStationRepository  implements StationRepository{
         } catch (SQLException e) {
             throw new PersistenceException("Erreur lors du chargement JDBC", e);
         }
+    }
+    private Connection openConnection() throws SQLException, PersistenceException {
+        try {
+            Class.forName("org.sqlite.JDBC");
+        } catch (ClassNotFoundException e) {
+            throw new PersistenceException("Driver SQLite JDBC introuvable dans le classpath", e);
+        }
+        return DriverManager.getConnection(jdbcUrl);
     }
 }
