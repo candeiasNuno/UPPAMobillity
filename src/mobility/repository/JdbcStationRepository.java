@@ -112,6 +112,33 @@ public class JdbcStationRepository  implements StationRepository{
             ps.executeUpdate(); //Executer commande
         }
     }
+    private Bike toBike(ResultSet rs) throws SQLException, PersistenceException {
+        String id = rs.getString("id");
+        String bikeType = rs.getString("bike_type");
+        int batteryLevel = rs.getInt("battery_level");
+        boolean batteryNull = rs.wasNull(); // Boolean pour savoir si la battery est null ou pas
+
+        if ("ELECTRIC_BIKE".equals(bikeType)) {
+            if (batteryNull) {
+                throw new PersistenceException(
+                    "Niveau de batterie manquant pour le velo électrique " + id);
+            }
+            try {
+                return new ElectricBike(id, batteryLevel); //Creation du Electric Bike
+            } catch (RuntimeException e) {
+                throw new PersistenceException(
+                    "Niveau de batterie invalide pour le velo electrique " + id + " : " + batteryLevel, e);
+            }
+        }
+        if ("BIKE".equals(bikeType)) {
+            if (!batteryNull) {
+                throw new PersistenceException(
+                    "Niveau de batterie inattendu pour le velo classique " + id);
+            }
+            return new Bike(id);// Creation du bike
+        }
+        throw new PersistenceException("Type de velo inconnu en base : " + bikeType);
+    }
     @Override
     public void save(List<Station> stations) throws PersistenceException{
         if (stations == null){
@@ -155,5 +182,57 @@ public class JdbcStationRepository  implements StationRepository{
             throw new PersistenceException("Connexion JDBC impossible : " + jdbcUrl, e);
         }
     }
-    
+    @Override
+    public List<Station> load() throws PersistenceException {
+        Map<Integer, Station> stationById = new LinkedHashMap<>(); //Dictionnaire id/stations
+
+        try (Connection conn = DriverManager.getConnection(jdbcUrl)) {
+            initSchema(conn);
+
+            String stationSql = "SELECT id, name, cap_max FROM stations ORDER BY id ASC"; // Preparation de la requete
+            /*
+                ResultSet sert represent le resulta d une requete SELECT sql
+                On execute la requete
+            */
+            try (PreparedStatement ps = conn.prepareStatement(stationSql); 
+            ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    /* recuperation des valeurs de station */
+                    int id = rs.getInt("id"); // acces au res id de la requetes , etc
+                    String name = rs.getString("name");
+                    int capMax = rs.getInt("cap_max");
+                    stationById.put(id, new Station(name, capMax)); // On cree l objet stations dans le dict et on l associe a sont ID
+                }
+            }
+            //Preparation de la requetes pour recupere les bikes
+            String bikeSql = """
+                SELECT id, station_id, bike_type, battery_level, position_order
+                FROM bikes
+                ORDER BY station_id ASC, position_order ASC, id ASC
+                """;
+            try (PreparedStatement ps = conn.prepareStatement(bikeSql);
+                ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int stationId = rs.getInt("station_id");
+                    Station station = stationById.get(stationId); //On recupere la station dans laquelle est range le bike
+                    if (station == null) {
+                        throw new PersistenceException("Velo orphelin detecte pour station_id = " + stationId);
+                    }
+                    Bike bike = toBike(rs); // execute la methode to bike
+                    try {
+                        station.addBike(bike); // add le bike dans la station
+                    } catch (RuntimeException e) {
+                        throw new PersistenceException(
+                            "Impossible d'ajouter le velo " + bike.getId() + " a la station " + station.getName(),
+                            e
+                        );
+                    }
+                }
+            }
+
+            return new ArrayList<>(stationById.values()); // on return la list de stations
+        } catch (SQLException e) {
+            throw new PersistenceException("Erreur lors du chargement JDBC", e);
+        }
+    }
 }
